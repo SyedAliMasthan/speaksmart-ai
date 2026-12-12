@@ -106,7 +106,7 @@ export function focusFor(level, now = Date.now()) {
   const items = SYLLABUS.filter((item) => item.level === level);
   if (!items.length) return null;
   const item = items[Math.floor(now / DAY) % items.length];
-  return { id: item.id, title: item.title, aim: item.aim, ask: item.ask };
+  return { id: item.id, title: item.title, aim: item.aim, ask: item.ask, example: EXAMPLES[item.id] || "" };
 }
 
 // The mistakes the checker is shown: the ones tied to today's focus first, then
@@ -119,3 +119,94 @@ export function mistakesFor(focusId) {
 }
 
 export const mistakeById = (id) => COMMON_MISTAKES.find((mistake) => mistake.id === id) || null;
+
+// Short names for the patterns, as a learner sees them on the Progress screen.
+export const PATTERN_NAMES = {
+  "past-finished-time": "Simple past with a finished time",
+  "since-for-perfect": "Since and for with have been",
+  "did-base-verb": "Base verb after did and didn't",
+  "stative-continuous": "Know, like, want without -ing",
+  "habit-continuous": "Simple present for habits",
+  "future-after-when-if": "Present tense after when and if",
+  "would-for-will": "Will for definite plans",
+  "past-perfect-overuse": "Had + verb only when needed",
+  "irregular-past": "Irregular past forms",
+  "third-person-s": "He, she, it + verb with -s",
+  "people-are": "People are, not people is",
+  "everyone-singular": "Everyone has, not everyone have",
+  "modal-base-verb": "Can, should, must + base verb",
+  "to-base-verb": "To + base verb",
+  "look-forward-ing": "Look forward to + -ing",
+  "make-let-base": "Make and let + base verb",
+  "missing-article": "A, an and the where needed",
+  "extra-article": "No the for general things",
+  "uncountable-plural": "Advice, information: no plural",
+  "one-of-plural": "One of + plural noun",
+  "staff-plural": "Staff, not staffs",
+  "discuss-about": "Discuss without about",
+  "married-with": "Fixed prepositions (married to, good at)",
+  "time-prepositions": "At, on and in for time",
+  "tell-say": "Tell me, say to me",
+  "explain-me": "Explain this to me",
+  "return-back": "Return, repeat, reply without back or again",
+  "question-word-order": "Word order in questions",
+  "indirect-question": "Questions inside a sentence",
+  "tag-isnt-it": "Question tags (aren't you, didn't he)",
+  "adverb-position": "Where very much and a lot go",
+  "only-position": "Where only goes",
+  "myself-intro": "I am, not Myself",
+  "doubt-question": "Question, not doubt",
+  "passed-out": "Graduated, not passed out",
+  "do-the-needful": "Plain requests, not do the needful",
+  "prepone": "Move earlier, not prepone",
+  "cousin-brother": "Cousin, not cousin brother",
+  "out-of-station": "Out of town, not out of station",
+  "good-name": "Name, not good name",
+  "too-very": "Very good, not too good",
+  "double-comparative": "Better, not more better",
+  "no-instead-of-not": "Don't and doesn't for negatives",
+  "bring-take": "Bring and take",
+};
+export const patternName = (id) => PATTERN_NAMES[id] || "Other mistakes";
+
+// One model sentence per syllabus point: what "getting it right" sounds like.
+// Lia says it at the start of the call before asking the first question.
+const EXAMPLES = {
+  "gs-introduce": "I am Priya, I am from Madurai, and I work as a nurse.",
+  "gs-routine": "I get up at six and I usually take the bus to work.",
+  "gs-family": "My sister lives in Pune and she teaches maths.",
+  "gs-likes": "I like cricket because it is exciting, but I don't like waiting.",
+  "gs-past-day": "Yesterday I finished work early and went to the market.",
+  "gs-questions": "Where do you work, and when did you start?",
+  "gs-plans": "Tomorrow I am going to visit my uncle, and I will call you after that.",
+  "gs-ability": "I can cook well, but I can't drive yet.",
+  "bc-experience": "I have been working in this company for three years.",
+  "bc-story": "First the system stopped, then I checked the logs, and finally I restarted it.",
+  "bc-opinions": "I think working from home is better because I save two hours of travel.",
+  "bc-compare": "My hometown is quieter than Chennai, but Chennai has more jobs.",
+  "bc-polite": "Could you tell me where the meeting room is?",
+  "bc-interview-basic": "I am a support engineer with four years of experience in banking software.",
+  "bc-future-conditions": "If I get the job, I will move to Bangalore.",
+  "bc-describe-work": "I am responsible for testing, and my team handles customer issues.",
+  "cs-star": "The client was upset, so I listened first, fixed the report that day, and they renewed the contract.",
+  "cs-meeting": "I see your point, but what if we test the main flows first?",
+  "cs-explain": "In simple terms, our team makes sure payments reach the right account.",
+  "cs-hypothetical": "If I had more time, I would learn another language.",
+  "cs-negotiate": "I could accept that salary if the notice period were shorter.",
+  "cs-small-talk": "How was your weekend? Did you manage to get out of the city?",
+  "cs-feedback": "The analysis was strong; next time, sending it a day earlier would help the team.",
+  "cs-summarise": "To sum up: we agreed the budget, moved the launch to March, and Ravi owns the next step.",
+};
+export const focusExample = (id) => EXAMPLES[id] || "";
+
+// The level check: six fixed questions, easiest first. Lia asks them in order
+// and does not teach or correct, so the answers show what the learner can do alone.
+export const LEVEL_CHECK = [
+  "Let's see where you are today. I'll ask six questions and I won't correct you until the end. First: tell me your name and where you are from.",
+  "What do you do on a normal day?",
+  "What did you do last weekend?",
+  "How long have you been in your current job or studies, and what have you learned there?",
+  "Tell me about a problem you faced and how you solved it, step by step.",
+  "If you could change one thing about your work or your city, what would it be, and why?",
+];
+export const LEVEL_CHECK_DONE = "Thank you, those are all my questions. Tap End call to see your level.";

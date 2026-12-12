@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dueReviews, evidenceFromTranscript, historyFrom, mastery, patternList, speakingMeasures, weeklyNote } from "../shared/learning.js";
+
+const P = "past-finished-time";
+const Q = "discuss-about";
+const call = (day, wrong = {}, right = {}) => ({ day, evidence: { wrong, right }, report: {} });
+
+test("evidence counts each mistake once and credits self-correction", () => {
+  const user = (correction) => ({ role: "user", content: "x", correction });
+  const evidence = evidenceFromTranscript([
+    { role: "assistant", content: "Hi" },
+    user({ stage: "hint", pattern: P }),
+    user({ self_corrected: P }),
+    user({ stage: "hint", pattern: Q }),
+    user({ corrected: "We discussed it.", pattern: Q, retry: true }),
+    user({ good: P }),
+    user({ review: { pattern: Q, ok: true } }),
+    user({ corrected: "Fixed.", pattern: "not-in-guide" }),
+    user(null),
+  ]);
+  assert.deepEqual(evidence, { wrong: { [P]: 1, [Q]: 1 }, right: { [P]: 2, [Q]: 1 } });
+});
+
+test("a mistake comes back after 1 day, then 3, 7 and 16 as it is got right", () => {
+  const history = [call("2026-12-01", { [P]: 2 })];
+  assert.equal(mastery(history, "2026-12-01")[P].due, "2026-12-02");
+  history.push(call("2026-12-02", {}, { [P]: 1 }));
+  assert.equal(mastery(history, "2026-12-02")[P].due, "2026-12-05");
+  history.push(call("2026-12-05", {}, { [P]: 1 }));
+  assert.equal(mastery(history, "2026-12-05")[P].due, "2026-12-12");
+  history.push(call("2026-12-12", {}, { [P]: 1 }));
+  const done = mastery(history, "2026-12-12")[P];
+  assert.equal(done.due, "2026-12-28");
+  assert.equal(done.status, "mastered");
+  assert.equal(done.accuracy, 60);
+  history.push(call("2026-12-13", { [P]: 1 }));
+  const reset = mastery(history, "2026-12-13")[P];
+  assert.equal(reset.due, "2026-12-14");
+  assert.equal(reset.status, "learning");
+});
+
+test("only patterns whose day has come are reviewed, most overdue first", () => {
+  const map = mastery([call("2026-12-01", { [P]: 1 }), call("2026-12-08", { [Q]: 3 }), call("2026-12-09", {}, { "tell-say": 2 })], "2026-12-10");
+  assert.deepEqual(dueReviews(map, 5).map((entry) => entry.pattern), [P, Q]);
+  assert.equal(dueReviews(map)[0].pattern, P);
+  assert.equal(map["tell-say"].status, "strong");
+  assert.equal(map["tell-say"].due, null);
+  assert.equal(patternList(map)[0].status, "learning");
+  assert.deepEqual(dueReviews(mastery([call("2026-12-10", { [P]: 1 })], "2026-12-10")), []);
+});
+
+test("the weekly note compares like with like", () => {
+  const history = [call("2026-12-01", { [P]: 6 }, { [P]: 4 }), call("2026-12-09", { [P]: 2 }, { [P]: 8 }), call("2026-12-09", { [Q]: 1 })];
+  const lines = weeklyNote(history, "2026-12-10");
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].text, "Simple past with a finished time: right 4 of 10 last week, 8 of 10 this week.");
+});
+
+test("finished calls become dated history, oldest first", () => {
+  const history = historyFrom([
+    { status: "completed", completed_at: "2026-12-09T10:00:00Z", report: { evidence: { wrong: { [P]: 1 }, right: {} } } },
+    { status: "active", created_at: "2026-12-09T11:00:00Z", report: null },
+    { status: "completed", completed_at: "2026-12-01T10:00:00Z", report: {} },
+  ]);
+  assert.deepEqual(history.map((item) => item.day), ["2026-12-01", "2026-12-09"]);
+  assert.deepEqual(history[0].evidence, { wrong: {}, right: {} });
+});
+
+test("pace, pauses and fillers use saved words and bounded timings", () => {
+  const transcript = [
+    { role: "user", turn_id: "a", content: "um I went to the market and I bought some vegetables you know" },
+    { role: "user", turn_id: "b", content: "typed answer that was never spoken" },
+    { role: "user", turn_id: "c", content: "then I cooked dinner for my family" },
+  ];
+  const measures = speakingMeasures(transcript, [
+    { turnId: "a", ms: 6000, longestPauseMs: 1200 },
+    { turnId: "c", ms: 4000, longestPauseMs: 900000 },
+    { turnId: "zzz", ms: 5000 },
+    { turnId: "b", ms: 1 },
+  ]);
+  assert.deepEqual(measures, { answers: 2, words: 20, words_per_minute: 120, longest_pause_seconds: 1.2, fillers_per_100_words: 10 });
+  assert.equal(speakingMeasures(transcript, []), null);
+  assert.equal(speakingMeasures(transcript, "nonsense"), null);
+});
