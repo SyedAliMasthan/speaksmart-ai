@@ -35,54 +35,36 @@ test("autoplay rejection settles with a recoverable state", async () => {
     globalThis.Audio = previous;
   }
 });
-test("after a tap unlocks sound, replies play through the shared audio context", async () => {
+test("after a tap unlocks sound, later replies reuse the same audio element", async () => {
   const { unlockAudio } = await import("../src/coach/voice.js");
-  const started = [];
-  class FakeSource {
-    connect() {}
-    start() {
-      started.push(this.buffer);
-      if (this.buffer !== "silent") queueMicrotask(() => this.onended?.());
+  const created = [];
+  class TapOnlyAudio {
+    constructor() {
+      this.plays = 0;
+      created.push(this);
     }
-    stop() {}
-  }
-  class FakeContext {
-    state = "suspended";
-    destination = {};
-    resume() {
-      this.state = "running";
-      return Promise.resolve();
-    }
-    createBuffer() {
-      return "silent";
-    }
-    createBufferSource() {
-      return new FakeSource();
-    }
-    decodeAudioData() {
-      return Promise.resolve("reply");
-    }
-  }
-  class RefusedAudio {
     play() {
-      return Promise.reject(new Error("NotAllowed"));
+      this.plays += 1;
+      queueMicrotask(() => this.onended?.());
+      return Promise.resolve();
     }
     pause() {}
   }
-  const previous = { context: globalThis.AudioContext, audio: globalThis.Audio };
-  globalThis.AudioContext = FakeContext;
-  globalThis.Audio = RefusedAudio;
+  const previous = globalThis.Audio;
+  globalThis.Audio = TapOnlyAudio;
   try {
     assert.equal(unlockAudio(), true);
-    assert.deepEqual(started, ["silent"]);
-    const player = playback("AAAA");
-    assert.equal(await player.done, "ended");
-    assert.deepEqual(started, ["silent", "reply"]);
+    assert.equal(unlockAudio(), true);
+    assert.equal(created.length, 1);
+    assert.equal(created[0].plays, 1);
+    const first = playback("AAAA");
+    assert.equal(await first.done, "ended");
     const second = playback("AAAA");
     second.stop();
     assert.equal(await second.done, "stopped");
+    assert.equal(created.length, 1, "no new element after the unlock");
+    assert.equal(created[0].plays, 3);
   } finally {
-    globalThis.AudioContext = previous.context;
-    globalThis.Audio = previous.audio;
+    globalThis.Audio = previous;
   }
 });

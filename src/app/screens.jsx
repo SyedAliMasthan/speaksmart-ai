@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { SETUP_OPTIONS, SAMPLE_LINES } from "./sample";
 import { SAMPLE_REPORT, reportView, useAppData } from "./data";
 import { coach, request } from "../coach/api";
-import { playback, unlockAudio } from "../coach/voice";
+import { playback, testTone, unlockAudio } from "../coach/voice";
 import useConversation from "../coach/useConversation";
 
 // Lia's mark: a circle with three voice bars.
@@ -674,6 +674,13 @@ export function Profile() {
   const { progress } = views;
   const navigate = useNavigate();
   const [error, setError] = useState("");
+  const [sound, setSound] = useState("");
+  const checkSound = async () => {
+    unlockAudio();
+    setSound("Playing a short tone");
+    const result = await testTone().done;
+    setSound(result === "ended" ? "Tone finished. If you heard nothing, check the volume and the silent switch." : "This device refused to play sound.");
+  };
   const leave = async () => {
     setError("");
     try {
@@ -718,6 +725,10 @@ export function Profile() {
               <span className="muted" style={{ fontSize: 14, fontWeight: 700 }}>{progress.plan.upgrade}</span>
             </div>
           )}
+          <div>
+            <button type="button" className="link" onClick={checkSound}>Test sound</button>
+            {sound && <span className="item-sub" role="status">{sound}</span>}
+          </div>
           <div>
             <button type="button" className="link" onClick={() => { redoSetup(); navigate("/"); }}>
               Change my setup answers
