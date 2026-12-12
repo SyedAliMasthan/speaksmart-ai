@@ -529,7 +529,7 @@ export function Practice() {
     setPlaying(true);
     setError("");
     try {
-      const { audio } = await request("voice/speak", { text: sentence.slice(0, 400), language: "en-IN" });
+      const { audio } = await request("voice/speak", { text: sentence.slice(0, 600), language: "en-IN" });
       if ((await playback(audio).done) === "blocked") throw new Error("Audio could not play on this device.");
     } catch (failure) {
       setError(failure.message);

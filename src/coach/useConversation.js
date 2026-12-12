@@ -68,7 +68,7 @@ export default function useConversation(sessionId) {
     setState("speaking");
     const { audio } = await request(
       "voice/speak",
-      { text: text.slice(0, 400), language: "en-IN" },
+      { text: text.slice(0, 600), language: "en-IN" },
       controller.signal,
     );
     if (controller.signal.aborted) return;

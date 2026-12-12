@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createCoachService, openingFor, safeMemory } from "../server/coach/service.mjs";
+import { createCoachService, openingFor, safeMemory, withSpokenFix } from "../server/coach/service.mjs";
 import { PROFILE_DEFAULTS, scenarioById } from "../shared/coach.js";
 
 const user = { id: "11111111-1111-4111-8111-111111111111" };
@@ -148,4 +148,31 @@ test("the learner can see the memory and erase it", async () => {
   const erase = h.calls.find((call) => call.method === "DELETE");
   assert.ok(erase.url.endsWith(`/coach_memory?user_id=eq.${user.id}`));
   assert.equal((await h.handle("/api/coach/overview", {}, h.context)).memory, null);
+});
+
+test("a correction is always said aloud first, and only when there is a real fix", () => {
+  const fix = { corrected: "I fixed it last month.", explanation: "Finished time.", category: "grammar" };
+  assert.equal(
+    withSpokenFix("What happened next?", fix, "I have fixed it last month"),
+    "A small fix. Say: “I fixed it last month.” What happened next?",
+  );
+  assert.equal(withSpokenFix("What happened next?", null, "I fixed it."), "What happened next?");
+  // Only punctuation and capitals differ: nothing to say.
+  assert.equal(withSpokenFix("Nice. What next?", fix, "i fixed it last month"), "Nice. What next?");
+  // The model already said the fix: do not say it twice.
+  assert.equal(
+    withSpokenFix("You can say: I fixed it last month. What next?", fix, "I have fixed it last month"),
+    "You can say: I fixed it last month. What next?",
+  );
+  const long = withSpokenFix("Why?", { corrected: "word ".repeat(100) }, "x");
+  assert.ok(long.length <= 600 && long.endsWith("Why?"));
+});
+
+test("the coach is told to check every message and the saved reply carries the fix", async () => {
+  const h = harness();
+  const fetchCalls = h.calls;
+  await h.handle("/api/coach/turn", { sessionId, turnId, revision: 0, text: "I have fixed it yesterday." }, h.context);
+  const system = fetchCalls.find((call) => call.url.includes("api.groq.com")).body.messages[0].content;
+  assert.ok(system.includes("you MUST set correction"));
+  assert.ok(system.includes("never invent a mistake"));
 });
