@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { DEFAULT_SETUP } from "./sample";
 import { Welcome, Today, Call, Report, Practice, Progress } from "./screens";
 import "./app.css";
@@ -67,10 +67,14 @@ function Shell() {
   );
 }
 
+// A build served from a sub-folder (the phone preview at /preview/) has no server
+// rule sending deep links back to it, so it keeps the route in the URL hash instead.
+const Router = import.meta.env.BASE_URL === "/" ? BrowserRouter : HashRouter;
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Shell />
-    </BrowserRouter>
+    </Router>
   );
 }
