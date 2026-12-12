@@ -35,3 +35,54 @@ test("autoplay rejection settles with a recoverable state", async () => {
     globalThis.Audio = previous;
   }
 });
+test("after a tap unlocks sound, replies play through the shared audio context", async () => {
+  const { unlockAudio } = await import("../src/coach/voice.js");
+  const started = [];
+  class FakeSource {
+    connect() {}
+    start() {
+      started.push(this.buffer);
+      if (this.buffer !== "silent") queueMicrotask(() => this.onended?.());
+    }
+    stop() {}
+  }
+  class FakeContext {
+    state = "suspended";
+    destination = {};
+    resume() {
+      this.state = "running";
+      return Promise.resolve();
+    }
+    createBuffer() {
+      return "silent";
+    }
+    createBufferSource() {
+      return new FakeSource();
+    }
+    decodeAudioData() {
+      return Promise.resolve("reply");
+    }
+  }
+  class RefusedAudio {
+    play() {
+      return Promise.reject(new Error("NotAllowed"));
+    }
+    pause() {}
+  }
+  const previous = { context: globalThis.AudioContext, audio: globalThis.Audio };
+  globalThis.AudioContext = FakeContext;
+  globalThis.Audio = RefusedAudio;
+  try {
+    assert.equal(unlockAudio(), true);
+    assert.deepEqual(started, ["silent"]);
+    const player = playback("AAAA");
+    assert.equal(await player.done, "ended");
+    assert.deepEqual(started, ["silent", "reply"]);
+    const second = playback("AAAA");
+    second.stop();
+    assert.equal(await second.done, "stopped");
+  } finally {
+    globalThis.AudioContext = previous.context;
+    globalThis.Audio = previous.audio;
+  }
+});

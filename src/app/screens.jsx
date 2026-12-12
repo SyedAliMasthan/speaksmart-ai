@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { SETUP_OPTIONS, SAMPLE_LINES } from "./sample";
 import { SAMPLE_REPORT, reportView, useAppData } from "./data";
 import { coach, request } from "../coach/api";
-import { playback } from "../coach/voice";
+import { playback, unlockAudio } from "../coach/voice";
 import useConversation from "../coach/useConversation";
 
 // Lia's mark: a circle with three voice bars.
@@ -124,6 +124,7 @@ function useStartCall() {
   const [starting, setStarting] = useState("");
   const [error, setError] = useState("");
   const start = async (scenarioId) => {
+    unlockAudio(); // the tap that starts a call also allows sound for the call
     if (starting) return;
     setStarting(scenarioId);
     setError("");
@@ -312,6 +313,7 @@ function LiveCall({ sessionId }) {
   const openingPending = !spokeOpening.current && answers === 0 && state === "ready";
 
   const speak = () => {
+    unlockAudio();
     // The first tap plays Lia's opening line, since browsers only allow sound
     // after the learner has touched the page. The next tap records.
     if (openingPending && lastLia) {
@@ -356,7 +358,7 @@ function LiveCall({ sessionId }) {
           <span className="who">Say it like this</span>
           <span style={{ fontWeight: 700 }}>{lastYou.correction.corrected}</span>
           {lastYou.correction.explanation && <span className="small">{lastYou.correction.explanation}</span>}
-          <button type="button" className="link on-night" onClick={() => call.repeat(lastYou.correction.corrected)} disabled={waiting || recording}>
+          <button type="button" className="link on-night" onClick={() => { unlockAudio(); call.repeat(lastYou.correction.corrected); }} disabled={waiting || recording}>
             Hear it
           </button>
         </div>
@@ -365,6 +367,11 @@ function LiveCall({ sessionId }) {
         <div className="bubble liya">
           <span className="who">Lia</span>
           <span>{lastLia.content}</span>
+          {answers > 0 && (
+            <button type="button" className="link on-night light" onClick={() => { unlockAudio(); call.repeat(lastLia.content); }} disabled={waiting || recording || state === "speaking"}>
+              Hear Lia again
+            </button>
+          )}
         </div>
       )}
       {(lastYou || call.draft) && (
@@ -384,6 +391,7 @@ function LiveCall({ sessionId }) {
           className="type-box"
           onSubmit={(event) => {
             event.preventDefault();
+            unlockAudio();
             spokeOpening.current = true;
             call.send(call.draft);
           }}
@@ -516,6 +524,7 @@ export function Practice() {
   const sentence = practice.drills[index % Math.max(total, 1)];
 
   const listen = async () => {
+    unlockAudio();
     if (playing || !sentence) return;
     setPlaying(true);
     setError("");

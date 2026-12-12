@@ -318,3 +318,5 @@ button.scenario { text-align: left; font-family: inherit; }
 .link.on-night { align-self: flex-start; }
 .call-btn.primary { background: var(--orb); border-color: var(--orb); font-weight: 800; }
 .call-btn.primary[aria-pressed="true"] { background: #fff; color: var(--night); border-color: #fff; }
+.link.light { color: #c9cbff; }
+.link.light:hover { color: #fff; }

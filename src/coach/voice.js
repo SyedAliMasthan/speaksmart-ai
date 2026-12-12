@@ -114,28 +114,96 @@ export function toBase64(blob) {
     reader.readAsDataURL(blob);
   });
 }
-export function playback(base64) {
-  const url = URL.createObjectURL(
-    new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], {
-      type: "audio/wav",
-    }),
-  );
-  const audio = new Audio(url);
-  let settled = false;
-  let finish;
-  const done = new Promise((resolve) => {
-    finish = (status) => {
-      if (settled) return;
-      settled = true;
-      audio.pause();
-      audio.onended = null;
-      audio.onerror = null;
-      URL.revokeObjectURL(url);
-      resolve(status);
-    };
+// iPhone Safari only lets a page make sound that starts from a tap. A reply
+// arrives seconds after the tap (record, transcribe, think), so a plain
+// <audio>.play() at that point is refused. One shared AudioContext, switched on
+// inside a tap by unlockAudio(), stays allowed to play for the rest of the visit.
+let sharedContext = null;
+export function unlockAudio() {
+  try {
+    const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!Context) return false;
+    if (!sharedContext || sharedContext.state === "closed") sharedContext = new Context();
+    if (sharedContext.state !== "running") sharedContext.resume().catch(() => {});
+    // A one-sample silent sound, started inside the tap, is what unlocks output.
+    const source = sharedContext.createBufferSource();
+    source.buffer = sharedContext.createBuffer(1, 1, 22050);
+    source.connect(sharedContext.destination);
+    source.start(0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function decode(context, bytes) {
+  // Older Safari only supports the callback form.
+  return new Promise((resolve, reject) => {
+    const result = context.decodeAudioData(bytes.buffer.slice(0), resolve, reject);
+    if (result?.then) result.then(resolve, reject);
   });
+}
+function elementPlayback(bytes, finishWith) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  const audio = new Audio(url);
+  const finish = (status) => {
+    audio.pause();
+    audio.onended = null;
+    audio.onerror = null;
+    URL.revokeObjectURL(url);
+    finishWith(status);
+  };
   audio.onended = () => finish("ended");
   audio.onerror = () => finish("blocked");
   audio.play().catch(() => finish("blocked"));
-  return { done, stop: () => finish("stopped") };
+  return () => finish("stopped");
+}
+export function playback(base64) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  let settled = false;
+  let resolveDone;
+  let stopCurrent = () => {};
+  const done = new Promise((resolve) => {
+    resolveDone = resolve;
+  });
+  const settle = (status) => {
+    if (settled) return;
+    settled = true;
+    resolveDone(status);
+  };
+  const context = sharedContext && sharedContext.state !== "closed" ? sharedContext : null;
+  if (!context) {
+    stopCurrent = elementPlayback(bytes, settle);
+    return { done, stop: () => stopCurrent() };
+  }
+  let stopped = false;
+  stopCurrent = () => {
+    stopped = true;
+    settle("stopped");
+  };
+  (async () => {
+    try {
+      // Recording can leave the context paused on iPhone; wake it before playing.
+      if (context.state !== "running") await context.resume();
+      const buffer = await decode(context, bytes);
+      if (stopped) return;
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.onended = () => settle("ended");
+      stopCurrent = () => {
+        stopped = true;
+        try {
+          source.stop();
+        } catch {
+          // Already finished.
+        }
+        settle("stopped");
+      };
+      source.start(0);
+    } catch {
+      // Fall back to a plain audio element; it reports "blocked" if refused.
+      if (!stopped) stopCurrent = elementPlayback(bytes, settle);
+    }
+  })();
+  return { done, stop: () => stopCurrent() };
 }
