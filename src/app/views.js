@@ -80,6 +80,7 @@ export function liveViews(overview) {
       heading: completed.length ? "Welcome back" : "Welcome",
       streakDays: streakDays(completed) || null,
       scenario: { id: scenario.id, title: scenario.title, minutes: scenario.minutes },
+      focus: overview.focus ? { title: overview.focus.title, aim: overview.focus.aim } : null,
       warmupCount: Math.min(recentFixes.length, 3),
       lastReport: latest
         ? { id: latest.id, label: `${whenLabel(latest.completed_at || latest.created_at)}'s report`, text: `${plural(correctionsOf(latest).length, "thing")} to fix` }
@@ -135,6 +136,7 @@ export const SAMPLE_VIEWS = {
     heading: "Welcome back",
     streakDays: TODAY.streakDays,
     scenario: { id: "interview", title: TODAY.scenario, minutes: TODAY.minutes },
+    focus: { title: "Interview basics", aim: "Answer Tell me about yourself and Why this job in four or five clear sentences." },
     warmupCount: TODAY.warmupCount,
     lastReport: { id: "sample", label: "Yesterday's report", text: TODAY.lastReport },
     allowance: { left: TODAY.freeMinutesLeft, perDay: TODAY.freeMinutesPerDay },

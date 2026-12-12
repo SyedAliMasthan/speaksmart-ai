@@ -320,3 +320,7 @@ button.scenario { text-align: left; font-family: inherit; }
 .call-btn.primary[aria-pressed="true"] { background: #fff; color: var(--night); border-color: #fff; }
 .link.light { color: #c9cbff; }
 .link.light:hover { color: #fff; }
+.focus-note { align-self: stretch; border-radius: 14px; background: rgba(255, 255, 255, 0.14); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.focus-label { font-size: 12px; font-weight: 700; color: #d9dafb; }
+.focus-title { font-size: 16px; font-weight: 800; }
+.focus-aim { font-size: 13px; line-height: 1.45; color: #e4e5fc; }

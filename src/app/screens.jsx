@@ -156,6 +156,13 @@ export function Today() {
           <p style={{ fontSize: 14, lineHeight: 1.5, color: "#e4e5fc" }}>
             About {today.scenario.minutes} minutes. Lia asks, you answer by voice, and you get a report at the end.
           </p>
+          {today.focus && (
+            <div className="focus-note">
+              <span className="focus-label">Today's focus</span>
+              <span className="focus-title">{today.focus.title}</span>
+              <span className="focus-aim">{today.focus.aim}</span>
+            </div>
+          )}
           <button type="button" className="btn light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
             {starting ? "Starting" : "Start call"}
           </button>
@@ -335,7 +342,7 @@ function LiveCall({ sessionId }) {
 
   return (
     <CallFrame
-      title="Call with Lia"
+      title={session?.profile?.focus?.title ? `Focus: ${session.profile.focus.title}` : "Call with Lia"}
       seconds={call.seconds}
       status={CALL_STATUS[state] || "Your turn"}
       live={recording || state === "speaking"}

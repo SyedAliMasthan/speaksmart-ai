@@ -167,12 +167,3 @@ test("a correction is always said aloud first, and only when there is a real fix
   const long = withSpokenFix("Why?", { corrected: "word ".repeat(100) }, "x");
   assert.ok(long.length <= 600 && long.endsWith("Why?"));
 });
-
-test("the coach is told to check every message and the saved reply carries the fix", async () => {
-  const h = harness();
-  const fetchCalls = h.calls;
-  await h.handle("/api/coach/turn", { sessionId, turnId, revision: 0, text: "I have fixed it yesterday." }, h.context);
-  const system = fetchCalls.find((call) => call.url.includes("api.groq.com")).body.messages[0].content;
-  assert.ok(system.includes("you MUST set correction"));
-  assert.ok(system.includes("never invent a mistake"));
-});
