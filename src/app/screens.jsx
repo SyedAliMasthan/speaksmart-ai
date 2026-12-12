@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
-import { SETUP_OPTIONS, CALL_SCRIPT } from "./sample";
+import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
+import { SETUP_OPTIONS, SAMPLE_LINES } from "./sample";
 import { SAMPLE_REPORT, reportView, useAppData } from "./data";
 import { coach, request } from "../coach/api";
 import { playback } from "../coach/voice";
@@ -28,8 +28,8 @@ export function Tabs() {
     <nav className="tabs" aria-label="Main">
       <NavLink to="/today">Today</NavLink>
       <NavLink to="/practice">Practice</NavLink>
-      <NavLink to="/progress" end>Progress</NavLink>
-      <NavLink to="/progress/profile">Profile</NavLink>
+      <NavLink to="/progress">Progress</NavLink>
+      <NavLink to="/profile">Profile</NavLink>
     </nav>
   );
 }
@@ -212,37 +212,65 @@ function CallFrame({ title, seconds, status, live, children, controls }) {
   );
 }
 
-// Sample call: fixed lines, no microphone, no network.
+// Sample call: Lia's lines are a fixed script, so the preview can be tried
+// without a server. No microphone and no network are used.
 function SampleCall() {
   const { views } = useAppData();
   const [seconds, setSeconds] = useState(0);
-  const [muted, setMuted] = useState(false);
+  const [step, setStep] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [draft, setDraft] = useState("");
+  const [thinking, setThinking] = useState(false);
   useEffect(() => {
     const id = setInterval(() => setSeconds((value) => value + 1), 1000);
     return () => clearInterval(id);
   }, []);
+  const send = (event) => {
+    event.preventDefault();
+    if (thinking || !draft.trim()) return;
+    setAnswer(draft.trim());
+    setDraft("");
+    setThinking(true);
+    setTimeout(() => {
+      setStep((value) => Math.min(value + 1, SAMPLE_LINES.length - 1));
+      setThinking(false);
+    }, 900);
+  };
   return (
     <CallFrame
       title={views.today.scenario.title}
       seconds={seconds}
-      status={muted ? "You are muted" : "Lia is listening"}
-      live={!muted}
+      status={thinking ? "Lia is thinking" : "Your turn"}
+      live={thinking}
       controls={
         <>
-          <button type="button" className="call-btn" aria-pressed={muted} onClick={() => setMuted((value) => !value)}>
-            {muted ? "Unmute" : "Mute"}
-          </button>
-          <button type="button" className="call-btn" disabled>Type instead</button>
+          <button type="button" className="call-btn primary" disabled>Speak</button>
+          <button type="button" className="call-btn" aria-pressed="true" disabled>Type instead</button>
           <Link className="call-btn end" to="/report/sample">End call</Link>
         </>
       }
     >
-      {CALL_SCRIPT.map((line) => (
-        <div key={line.who} className={`bubble ${line.who === "Lia" ? "liya" : "you"}`}>
-          <span className="who">{line.who}</span>
-          <span>{line.text}</span>
+      <div className="bubble liya">
+        <span className="who">Lia</span>
+        <span>{SAMPLE_LINES[step]}</span>
+      </div>
+      {answer && (
+        <div className="bubble you">
+          <span className="who">You</span>
+          <span>{answer}</span>
         </div>
-      ))}
+      )}
+      <p className="small" style={{ color: "var(--night-muted)", textAlign: "center" }}>
+        Sample conversation. Lia's lines here are a fixed script, not AI, and the microphone is off.
+      </p>
+      <form className="type-box" onSubmit={send}>
+        <label htmlFor="typed" className="hidden-label">Type your answer</label>
+        <input id="typed" placeholder="Type your answer" autoComplete="off" maxLength={2000}
+          value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <button type="submit" className="call-btn" style={{ padding: "0 16px", minHeight: 48 }} disabled={thinking || !draft.trim()}>
+          Send
+        </button>
+      </form>
     </CallFrame>
   );
 }
@@ -569,25 +597,10 @@ export function Practice() {
 }
 
 export function Progress() {
-  const { live, views, setup, redoSetup, signOut, user } = useAppData();
+  const { views } = useAppData();
   const { progress } = views;
-  const navigate = useNavigate();
   const peak = Math.max(...progress.week.map((day) => day.minutes), 1);
   const summary = progress.week.map((day) => `${day.day} ${day.minutes}`).join(", ");
-  const { pathname } = useLocation();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (pathname === "/progress/profile") document.getElementById("profile")?.scrollIntoView();
-  }, [pathname]);
-  const leave = async () => {
-    setError("");
-    try {
-      await signOut();
-      navigate("/");
-    } catch (failure) {
-      setError(failure.message);
-    }
-  };
   return (
     <>
       <main className="screen">
@@ -641,7 +654,31 @@ export function Progress() {
         ) : (
           <p className="small muted">Your finished calls appear here.</p>
         )}
-        <h2 className="h2" id="profile">Profile</h2>
+      </main>
+      <Tabs />
+    </>
+  );
+}
+
+export function Profile() {
+  const { live, views, setup, redoSetup, signOut, user } = useAppData();
+  const { progress } = views;
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const leave = async () => {
+    setError("");
+    try {
+      await signOut();
+      navigate("/");
+    } catch (failure) {
+      setError(failure.message);
+    }
+  };
+  return (
+    <>
+      <main className="screen">
+        <h1 className="h1">Profile</h1>
+        <h2 className="h2">Your setup</h2>
         <div className="list">
           {user?.email && (
             <div className="row between">

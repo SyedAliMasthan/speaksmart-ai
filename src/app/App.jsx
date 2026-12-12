@@ -4,7 +4,7 @@ import { supabase } from "../config/supabase";
 import { AuthProvider } from "../hooks/useAuth";
 import { AppDataProvider, useAppData } from "./data";
 import SignIn from "./SignIn";
-import { Welcome, Today, Call, Report, Practice, Progress, Message } from "./screens";
+import { Welcome, Today, Call, Report, Practice, Progress, Profile, Message } from "./screens";
 import "./app.css";
 
 function Shell() {
@@ -23,8 +23,7 @@ function Shell() {
   }, []);
 
   useEffect(() => {
-    // The Profile tab scrolls to its own section; every other screen starts at the top.
-    if (location.pathname !== "/progress/profile") window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }, [location.pathname]);
 
   const night = location.pathname.startsWith("/call") && data.hasProfile && (!data.live || !!data.user);
@@ -43,7 +42,8 @@ function Shell() {
         <Route path="/call/:id" element={<Call />} />
         <Route path="/report/:id" element={<Report />} />
         <Route path="/practice" element={<Practice />} />
-        <Route path="/progress/*" element={<Progress />} />
+        <Route path="/progress" element={<Progress />} />
+        <Route path="/profile" element={<Profile />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
     );

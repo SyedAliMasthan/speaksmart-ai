@@ -20,9 +20,14 @@ export const TODAY = {
   freeMinutesPerDay: 15,
 };
 
-export const CALL_SCRIPT = [
-  { who: "Lia", text: "Tell me about a time you solved a problem at work." },
-  { who: "You", text: "Last month our server was down and I have fixed it by" },
+// Lia's side of the sample call, shown one line per answer.
+export const SAMPLE_LINES = [
+  "Welcome to your practice interview. Which role are you applying for?",
+  "Good. Tell me about a time you solved a problem at work.",
+  "What did you do first, and why?",
+  "How did it turn out in the end?",
+  "Thank you. Last question: why should we choose you for this role?",
+  "That was a good practice. Tap End call to see a sample report.",
 ];
 
 export const REPORT = {
