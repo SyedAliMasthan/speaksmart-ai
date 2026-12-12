@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { SETUP_OPTIONS, TODAY, CALL_SCRIPT, REPORT, PRACTICE, PROGRESS } from "./sample";
 
-// Liya's mark: a circle with three voice bars.
+// Lia's mark: a circle with three voice bars.
 export function Orb({ size = 36, variant = "", live = false }) {
   const bar = Math.max(3, Math.round(size / 13));
   const heights = [0.22, 0.44, 0.31];
@@ -65,7 +65,7 @@ export function Welcome({ setup, onChange, onDone }) {
       <div className="stack" style={{ gap: 8 }}>
         <h1 className="h1 big">Speak English with confidence, one call a day.</h1>
         <p className="muted" style={{ fontSize: 15, lineHeight: 1.5 }}>
-          Three quick questions so Liya, your coach, can start at the right place.
+          Three quick questions so Lia, your coach, can start at the right place.
         </p>
       </div>
       <ChoiceGroup label="Explain things to me in" columns={4} options={SETUP_OPTIONS.language}
@@ -94,10 +94,10 @@ export function Today() {
         </div>
         <section className="card hero" aria-label="Today's call">
           <Orb size={64} variant="inverse" />
-          <div className="label" style={{ color: "#d9dafb" }}>Today's call with Liya</div>
+          <div className="label" style={{ color: "#d9dafb" }}>Today's call with Lia</div>
           <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{TODAY.scenario}</div>
           <p style={{ fontSize: 14, lineHeight: 1.5, color: "#e4e5fc" }}>
-            About {TODAY.minutes} minutes. Liya asks, you answer by voice, and you get a report at the end.
+            About {TODAY.minutes} minutes. Lia asks, you answer by voice, and you get a report at the end.
           </p>
           <Link className="btn light" to="/call">Start call</Link>
         </section>
@@ -145,11 +145,11 @@ export function Call() {
           <Orb size={124} variant="call" live={!muted} />
         </div>
         <h1 className="h1" style={{ fontSize: 22 }} aria-live="polite">
-          {muted ? "You are muted" : "Liya is listening"}
+          {muted ? "You are muted" : "Lia is listening"}
         </h1>
       </div>
       {CALL_SCRIPT.map((line) => (
-        <div key={line.who} className={`bubble ${line.who === "Liya" ? "liya" : "you"}`}>
+        <div key={line.who} className={`bubble ${line.who === "Lia" ? "liya" : "you"}`}>
           <span className="who">{line.who}</span>
           <span>{line.text}</span>
         </div>

@@ -21,7 +21,7 @@ export const TODAY = {
 };
 
 export const CALL_SCRIPT = [
-  { who: "Liya", text: "Tell me about a time you solved a problem at work." },
+  { who: "Lia", text: "Tell me about a time you solved a problem at work." },
   { who: "You", text: "Last month our server was down and I have fixed it by" },
 ];
 
