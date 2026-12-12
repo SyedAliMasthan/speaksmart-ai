@@ -7,7 +7,9 @@ export async function request(path, body = {}, signal) {
   const timeout = AbortSignal.timeout(45000);
   let response;
   try {
-    response = await fetch(`/api/${path}`, {
+    // BASE_URL is "/" for the main site and "/preview/" for the staging preview,
+    // so each build talks to its own API.
+    response = await fetch(`${import.meta.env.BASE_URL}api/${path}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
