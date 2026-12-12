@@ -1,6 +1,6 @@
 {
   "name": "speaksmart-ai",
-  "version": "2.1.0",
+  "version": "3.0.0-alpha.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,7 +16,7 @@
   "dependencies": {
     "@supabase/supabase-js": "2.116.0",
     "react": "19.3.0",
-    "react-dom": "19.2.8",
+    "react-dom": "19.3.0",
     "react-router-dom": "7.18.7"
   },
   "devDependencies": {

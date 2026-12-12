@@ -79,3 +79,10 @@ test('flood limiter enforces boundaries and resets with bounded memory', () => {
   let now = 0; const check = createLimiter({ limit: 2, maxKeys: 1, windowMs: 100, now: () => now });
   check('a'); check('a'); assert.throws(() => check('a')); assert.throws(() => check('b')); now = 101; check('b');
 });
+
+test('every new coach route requires authentication before database or provider work', async t => {
+  for (const action of ['profile','overview','start','session','turn','complete']) {
+    const r = await request(t, { path: `/api/coach/${action}`, headers: { Authorization: '' }, body: {} });
+    assert.equal(r.response.status, 401); assert.equal(r.calls.length, 0);
+  }
+});
