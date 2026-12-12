@@ -84,3 +84,9 @@ export const PROGRESS = {
   reminder: "8:00 pm",
   plan: { name: "Free plan", allowance: "15 minutes a day", upgrade: "See Pro, ₹149 a month" },
 };
+
+export const MEMORY = {
+  about: ["Works as a support engineer", "Preparing for a job interview"],
+  working_on: ["Simple past with a finished time", "“Since” with have been"],
+  last_call: "Last time you told me about fixing a server problem at work.",
+};

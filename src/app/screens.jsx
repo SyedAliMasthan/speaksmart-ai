@@ -670,11 +670,28 @@ export function Progress() {
 }
 
 export function Profile() {
-  const { live, views, setup, redoSetup, signOut, user } = useAppData();
+  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory } = useAppData();
   const { progress } = views;
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [sound, setSound] = useState("");
+  const [forgetting, setForgetting] = useState("");
+  const forget = async () => {
+    // Two taps: the first asks, the second erases. Erasing cannot be undone.
+    if (forgetting !== "ask") {
+      setForgetting("ask");
+      return;
+    }
+    setForgetting("busy");
+    setError("");
+    try {
+      await forgetMemory();
+      setForgetting("");
+    } catch (failure) {
+      setError(failure.message);
+      setForgetting("");
+    }
+  };
   const checkSound = async () => {
     unlockAudio();
     setSound("Playing a short tone");
@@ -740,6 +757,42 @@ export function Profile() {
             </div>
           )}
         </div>
+        <h2 className="h2">What Lia remembers</h2>
+        {memory ? (
+          <div className="list">
+            {memory.last_call && (
+              <div>
+                <span className="item-sub" style={{ marginTop: 0 }}>Your last call</span>
+                <span style={{ fontSize: 15, lineHeight: 1.45 }}>{memory.last_call}</span>
+              </div>
+            )}
+            {memory.about?.length > 0 && (
+              <div>
+                <span className="item-sub" style={{ marginTop: 0 }}>About you</span>
+                {memory.about.map((item) => (
+                  <span key={item} style={{ display: "block", fontSize: 15, lineHeight: 1.45 }}>{item}</span>
+                ))}
+              </div>
+            )}
+            {memory.working_on?.length > 0 && (
+              <div>
+                <span className="item-sub" style={{ marginTop: 0 }}>What you are working on</span>
+                {memory.working_on.map((item) => (
+                  <span key={item} style={{ display: "block", fontSize: 15, lineHeight: 1.45 }}>{item}</span>
+                ))}
+              </div>
+            )}
+            <div>
+              <button type="button" className="link" onClick={forget} disabled={forgetting === "busy"}>
+                {forgetting === "ask" ? "Tap again to erase this for good" : forgetting === "busy" ? "Erasing" : "Forget everything"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="small muted">
+            Nothing yet. After each finished call, Lia keeps a short note so the next call can pick up where you left off.
+          </p>
+        )}
         {error && <p role="alert" className="notice bad">{error}</p>}
       </main>
       <Tabs />

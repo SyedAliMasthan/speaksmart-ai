@@ -126,3 +126,50 @@ test("reapplying the migration preserves conversations", async () => {
     2,
   );
 });
+test("memory is one private note per learner with a size limit", async () => {
+  await db.exec("RESET ROLE");
+  await db.exec(
+    await readFile("supabase/migrations/004_coach_memory.sql", "utf8"),
+  );
+  await db.exec(
+    await readFile("supabase/migrations/004_coach_memory.sql", "utf8"),
+  );
+  await caller("anon");
+  await assert.rejects(
+    () => db.query("SELECT * FROM public.coach_memory"),
+    (e) => e.code === "42501",
+  );
+  await caller("authenticated", owner);
+  await db.query(
+    "INSERT INTO public.coach_memory(user_id,memory) VALUES ($1,$2)",
+    [owner, { about: ["Works in support"], working_on: [], last_call: "" }],
+  );
+  await assert.rejects(() =>
+    db.query("INSERT INTO public.coach_memory(user_id,memory) VALUES ($1,$2)", [
+      other,
+      { about: [] },
+    ]),
+  );
+  await assert.rejects(() =>
+    db.query("UPDATE public.coach_memory SET memory=$2 WHERE user_id=$1", [
+      owner,
+      { about: ["x".repeat(4000)] },
+    ]),
+  );
+  await caller("authenticated", other);
+  assert.equal(
+    (await db.query("SELECT * FROM public.coach_memory")).rows.length,
+    0,
+  );
+  await db.query("DELETE FROM public.coach_memory WHERE user_id=$1", [owner]);
+  await caller("authenticated", owner);
+  assert.equal(
+    (await db.query("SELECT * FROM public.coach_memory")).rows.length,
+    1,
+  );
+  await db.query("DELETE FROM public.coach_memory WHERE user_id=$1", [owner]);
+  assert.equal(
+    (await db.query("SELECT * FROM public.coach_memory")).rows.length,
+    0,
+  );
+});

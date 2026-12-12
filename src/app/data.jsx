@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { supabase } from "../config/supabase";
 import { useAuth } from "../hooks/useAuth";
 import { coach } from "../coach/api";
-import { DEFAULT_SETUP } from "./sample";
+import { DEFAULT_SETUP, MEMORY } from "./sample";
 import { GOAL_MAP, LEVEL_MAP, SAMPLE_VIEWS, liveViews, setupFromProfile } from "./views";
 
 export { SAMPLE_REPORT, reportView } from "./views";
@@ -32,6 +32,7 @@ export function AppDataProvider({ children }) {
   const [error, setError] = useState("");
   const [sampleSetup, setSampleSetup] = useState(loadSampleSetup);
   const [redo, setRedo] = useState(false);
+  const [sampleMemory, setSampleMemory] = useState(MEMORY);
 
   const refresh = useCallback(async () => {
     if (!LIVE) return;
@@ -86,6 +87,14 @@ export function AppDataProvider({ children }) {
       await coach("start", { sessionId, scenarioId });
       return sessionId;
     };
+    const forgetMemory = async () => {
+      if (!LIVE) {
+        setSampleMemory(null);
+        return;
+      }
+      await coach("forget");
+      await refresh();
+    };
     const profile = LIVE ? overview?.profile || null : sampleSetup.done ? sampleSetup : null;
     return {
       live: LIVE,
@@ -101,9 +110,12 @@ export function AppDataProvider({ children }) {
       redoSetup: () => (LIVE ? setRedo(true) : setSampleSetup((current) => ({ ...current, done: false }))),
       saveSetup,
       startCall,
+      // What Lia has noted about this learner, or null when she remembers nothing.
+      memory: LIVE ? overview?.memory || null : sampleMemory,
+      forgetMemory,
       views: LIVE ? (overview ? liveViews(overview) : null) : SAMPLE_VIEWS,
     };
-  }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo]);
+  }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo, sampleMemory]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

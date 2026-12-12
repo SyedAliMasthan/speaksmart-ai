@@ -12,7 +12,7 @@ before(async () => {
     CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}');
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     GRANT USAGE ON SCHEMA auth TO anon, authenticated;`);
-  for (const path of ['000_schema.sql','001_rls_policies.sql','002_security_patch.sql','003_coach_rebuild.sql']) await db.exec(await readFile(`supabase/migrations/${path}`, 'utf8'));
+  for (const path of ['000_schema.sql','001_rls_policies.sql','002_security_patch.sql','003_coach_rebuild.sql','004_coach_memory.sql']) await db.exec(await readFile(`supabase/migrations/${path}`, 'utf8'));
   await db.query('INSERT INTO auth.users(id,email) VALUES ($1,$2),($3,$4)', [first,'one@example.test',other,'two@example.test']);
 });
 after(() => db.close());
@@ -56,13 +56,18 @@ test('reapplying the security patch preserves existing user data', async () => {
 test('coach data participates in owner export and deletion', async () => {
   await db.exec('RESET ROLE');
   await db.exec(await readFile('supabase/migrations/003_coach_rebuild.sql','utf8'));
+  await db.exec(await readFile('supabase/migrations/004_coach_memory.sql','utf8'));
   await caller('authenticated', first);
   await db.query("SELECT public.coach_start_session('33333333-3333-4333-8333-333333333333','daily','{}','Hello')");
+  await db.query("INSERT INTO public.coach_memory(user_id,memory) VALUES ($1,'{\"about\":[\"Works in support\"]}')",[first]);
   const data=(await db.query('SELECT public.export_user_data($1) AS data',[first])).rows[0].data;
   assert.equal(data.coach_sessions.length,1);
+  assert.deepEqual(data.coach_memory.memory.about,['Works in support']);
   await caller('authenticated',other);
   await denied(()=>db.query('SELECT public.delete_user_data($1)',[first]));
   await caller('authenticated',first);
   await db.query('SELECT public.delete_user_data($1)',[first]);
   assert.equal((await db.query('SELECT * FROM public.coach_sessions')).rows.length,0);
+  await db.exec('RESET ROLE');
+  assert.equal((await db.query('SELECT * FROM public.coach_memory')).rows.length,0);
 });
