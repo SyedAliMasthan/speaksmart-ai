@@ -231,10 +231,11 @@ export function createCoachService(config, fetchImpl) {
       return null;
     }
   }
-  async function model(token, messages, maxTokens = 700, { charge = true, temperature = 0.5 } = {}) {
-    if (!config.groqKey)
-      throw new HttpError(503, "The AI coach is temporarily unavailable.");
-    if (charge) await consumeQuota(token, config, fetchImpl);
+  const coachModel = config.coachModel || "openai/gpt-oss-120b";
+  const checkModel = config.checkModel || coachModel;
+  // One request to one model. Throws HttpError; `retryable` marks the failures
+  // another model may be able to serve (busy, over its allowance, bad output).
+  async function ask(name, messages, maxTokens, temperature) {
     let response;
     try {
       response = await fetchImpl(
@@ -246,34 +247,48 @@ export function createCoachService(config, fetchImpl) {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: config.coachModel || "openai/gpt-oss-120b",
+            model: name,
             messages,
             temperature,
             max_tokens: maxTokens,
             response_format: { type: "json_object" },
+            // These models think before answering. Left on the default they can
+            // spend the whole allowance thinking and return nothing; "low" is
+            // enough for coaching and uses fewer tokens.
+            ...(/gpt-oss/.test(name) ? { reasoning_effort: "low" } : {}),
           }),
           signal: AbortSignal.timeout(25000),
           redirect: "error",
         },
       );
     } catch {
-      throw new HttpError(502, "The coach connection timed out. Please retry.");
+      throw Object.assign(new HttpError(502, "The coach connection timed out. Please retry."), { retryable: true });
     }
     if (!response.ok) {
       await response.body?.cancel();
-      throw new HttpError(
-        response.status === 429 ? 429 : 502,
-        "The coach is busy. Please try again shortly.",
+      throw Object.assign(
+        new HttpError(response.status === 429 ? 429 : 502, "The coach is busy. Please try again shortly."),
+        { retryable: true },
       );
     }
     const data = await boundedJson(response, 100000);
     try {
       return JSON.parse(data.choices[0].message.content);
     } catch {
-      throw new HttpError(
-        502,
-        "The coach returned an incomplete answer. Please retry.",
-      );
+      throw Object.assign(new HttpError(502, "The coach returned an incomplete answer. Please retry."), { retryable: true });
+    }
+  }
+  // Asks `use` first and, if that model cannot answer, the other one once.
+  async function model(token, messages, maxTokens = 900, { charge = true, temperature = 0.5, use = coachModel } = {}) {
+    if (!config.groqKey)
+      throw new HttpError(503, "The AI coach is temporarily unavailable.");
+    if (charge) await consumeQuota(token, config, fetchImpl);
+    const other = use === coachModel ? checkModel : coachModel;
+    try {
+      return await ask(use, messages, maxTokens, temperature);
+    } catch (error) {
+      if (!error.retryable || other === use) throw error;
+      return ask(other, messages, maxTokens, temperature);
     }
   }
   return async function handle(path, body, { token, user }) {
@@ -401,14 +416,16 @@ ${
           token,
           [
             { role: "system", content: system },
-            ...session.transcript.slice(-16).map((t) => ({ role: t.role, content: t.content })),
+            // The last few exchanges are enough to keep the thread, and a shorter
+            // history leaves more of the per-minute allowance for other learners.
+            ...session.transcript.slice(-10).map((t) => ({ role: t.role, content: t.content })),
             { role: "user", content: body.text.trim() },
           ],
           700,
           { charge: false },
         ),
         // A failed check must not lose the learner's turn; it only means no fix this time.
-        model(token, checkerMessages(session.profile, question, body.text.trim()), 500, { charge: false, temperature: 0 }).catch(() => null),
+        model(token, checkerMessages(session.profile, question, body.text.trim()), 900, { charge: false, temperature: 0, use: checkModel }).catch(() => null),
       ]);
       const checked = safeCoachReply(raw);
       // The fix is put in front of the reply here, so the learner always hears
@@ -466,7 +483,7 @@ ${
             }),
           },
         ],
-        1400,
+        1800,
       );
       const completed = await rpc(token, "coach_complete_session", {
         p_id: session.id,

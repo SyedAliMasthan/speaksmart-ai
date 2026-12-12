@@ -22,6 +22,9 @@ export function loadConfig(env = process.env) {
   return Object.freeze({ origin: origin.origin, supabase: supabase.origin, publicKey: key,
     groqKey: env.GROQ_API_KEY || '', sarvamKey: env.SARVAM_API_KEY || '',
     coachModel: env.COACH_MODEL || 'openai/gpt-oss-120b',
+    // The sentence checker runs on a second model: on a free provider plan each
+    // model has its own per-minute and per-day allowance, so this doubles the room.
+    checkModel: env.CHECK_MODEL || 'openai/gpt-oss-20b',
     host: '127.0.0.1', port: Number(env.PORT || 3001) });
 }
 

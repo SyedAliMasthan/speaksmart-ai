@@ -147,3 +147,58 @@ test("a call gets today's focus, and only a known focus reaches the coach", asyn
   await turn(unknown, "Hello.");
   assert.ok(!unknown.calls.find((call) => call.url.includes("api.groq.com")).body.messages[0].content.includes("Today's speaking focus"));
 });
+
+// Two real model names, and a switch to make either one refuse requests.
+function twoModels({ down = [] } = {}) {
+  const calls = [];
+  const cfg = { ...config, coachModel: "openai/gpt-oss-120b", checkModel: "openai/gpt-oss-20b" };
+  const session = { id: sessionId, user_id: user.id, scenario_id: "daily", profile: PROFILE_DEFAULTS, transcript: Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "user" : "assistant", content: `line ${i}` })), revision: 3, status: "active", duration_seconds: 0 };
+  const fetchImpl = async (url, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (url.includes("/coach_sessions?")) return Response.json([session]);
+    if (url.endsWith("/consume_ai_quota")) return Response.json(true);
+    if (url.endsWith("/coach_append_turn")) return Response.json([{ ...session, revision: 4, saved: body }]);
+    if (url.includes("api.groq.com")) {
+      const isCheck = body.messages[0].content.startsWith("You are an experienced English teacher");
+      calls.push({ model: body.model, isCheck, body });
+      if (down.includes(body.model)) return Response.json({ error: "rate limit" }, { status: 429 });
+      const content = isCheck ? { has_mistake: true, corrected: "I went there yesterday.", explanation: "x", category: "grammar" } : { reply: "Nice. What next?" };
+      return Response.json({ choices: [{ message: { content: JSON.stringify(content) } }] });
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  };
+  const handle = createCoachService(cfg, fetchImpl);
+  return { calls, send: () => handle("/api/coach/turn", { sessionId, turnId, revision: 3, text: "I have gone there yesterday" }, { token: "t", user }) };
+}
+
+test("the reply and the check use different models, with low thinking effort and a short history", async () => {
+  const h = twoModels();
+  const { session } = await h.send();
+  assert.deepEqual(h.calls.map((c) => `${c.isCheck ? "check" : "reply"}:${c.model}`), ["reply:openai/gpt-oss-120b", "check:openai/gpt-oss-20b"]);
+  assert.ok(h.calls.every((c) => c.body.reasoning_effort === "low"));
+  // system + last 10 lines of history + the new sentence
+  assert.equal(h.calls[0].body.messages.length, 12);
+  assert.ok(session.saved.p_reply.startsWith("A small fix. Say: “I went there yesterday.”"));
+});
+
+test("when one model is over its allowance the other one answers", async () => {
+  const checkDown = twoModels({ down: ["openai/gpt-oss-20b"] });
+  const first = await checkDown.send();
+  assert.ok(first.session.saved.p_correction, "the check fell back to the main model");
+  assert.deepEqual(checkDown.calls.filter((c) => c.isCheck).map((c) => c.model), ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]);
+
+  const replyDown = twoModels({ down: ["openai/gpt-oss-120b"] });
+  const second = await replyDown.send();
+  assert.equal(second.session.revision, 4, "the turn still went through");
+  assert.deepEqual(replyDown.calls.filter((c) => !c.isCheck).map((c) => c.model), ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+
+  const bothDown = twoModels({ down: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"] });
+  await assert.rejects(() => bothDown.send(), { status: 429 });
+});
+
+test("models that do not think are not sent the thinking setting", async () => {
+  const h = harness();
+  await turn(h, "Hello there.");
+  const sent = h.calls.filter((call) => call.url.includes("api.groq.com"));
+  assert.ok(sent.every((call) => call.body.model === "test-model" && !("reasoning_effort" in call.body)));
+});
