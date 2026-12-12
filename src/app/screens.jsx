@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { SETUP_OPTIONS, TODAY, CALL_SCRIPT, REPORT, PRACTICE, PROGRESS } from "./sample";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
+import { SETUP_OPTIONS, CALL_SCRIPT } from "./sample";
+import { SAMPLE_REPORT, reportView, useAppData } from "./data";
+import { coach, request } from "../coach/api";
+import { playback } from "../coach/voice";
+import useConversation from "../coach/useConversation";
 
 // Lia's mark: a circle with three voice bars.
 export function Orb({ size = 36, variant = "", live = false }) {
@@ -30,6 +34,17 @@ export function Tabs() {
   );
 }
 
+export function Message({ title, text, action, onAction, busy = false }) {
+  return (
+    <main className="screen roomy" style={{ justifyContent: "center", textAlign: "center" }}>
+      <div style={{ alignSelf: "center" }}><Orb size={64} live={busy} /></div>
+      <h1 className="h1">{title}</h1>
+      {text && <p className="muted" role={busy ? "status" : "alert"}>{text}</p>}
+      {action && <button type="button" className="btn" onClick={onAction}>{action}</button>}
+    </main>
+  );
+}
+
 function ChoiceGroup({ label, options, value, onChange, columns }) {
   return (
     <div className="stack" style={{ gap: 8 }} role="group" aria-label={label}>
@@ -51,11 +66,24 @@ function ChoiceGroup({ label, options, value, onChange, columns }) {
   );
 }
 
-export function Welcome({ setup, onChange, onDone }) {
+export function Welcome() {
+  const { live, setup: saved, saveSetup } = useAppData();
   const navigate = useNavigate();
-  const finish = () => {
-    onDone();
-    navigate("/today");
+  const [setup, setSetup] = useState({ language: saved.language, level: saved.level, goal: saved.goal });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const change = (patch) => setSetup((current) => ({ ...current, ...patch }));
+  const finish = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await saveSetup(setup);
+      navigate("/today");
+    } catch (failure) {
+      setError(failure.message);
+      setBusy(false);
+    }
   };
   return (
     <main className="screen roomy">
@@ -69,51 +97,90 @@ export function Welcome({ setup, onChange, onDone }) {
         </p>
       </div>
       <ChoiceGroup label="Explain things to me in" columns={4} options={SETUP_OPTIONS.language}
-        value={setup.language} onChange={(language) => onChange({ language })} />
+        value={setup.language} onChange={(language) => change({ language })} />
       <ChoiceGroup label="My speaking level today" columns={3} options={SETUP_OPTIONS.level}
-        value={setup.level} onChange={(level) => onChange({ level })} />
+        value={setup.level} onChange={(level) => change({ level })} />
       <ChoiceGroup label="I want English for" columns={2} options={SETUP_OPTIONS.goal}
-        value={setup.goal} onChange={(goal) => onChange({ goal })} />
+        value={setup.goal} onChange={(goal) => change({ goal })} />
+      {error && <p role="alert" className="notice bad">{error}</p>}
       <div className="stack push" style={{ gap: 8 }}>
-        <button type="button" className="btn" onClick={finish}>Continue</button>
-        <p className="small muted" style={{ textAlign: "center" }}>
-          Sign-in is not connected yet. This build uses sample data.
-        </p>
+        <button type="button" className="btn" onClick={finish} disabled={busy}>
+          {busy ? "Saving" : "Continue"}
+        </button>
+        {!live && (
+          <p className="small muted" style={{ textAlign: "center" }}>
+            Sign-in is not connected in this build. It uses sample data.
+          </p>
+        )}
       </div>
     </main>
   );
 }
 
+// Starts a call for a scenario, then opens the call screen for the new session.
+function useStartCall() {
+  const { startCall } = useAppData();
+  const navigate = useNavigate();
+  const [starting, setStarting] = useState("");
+  const [error, setError] = useState("");
+  const start = async (scenarioId) => {
+    if (starting) return;
+    setStarting(scenarioId);
+    setError("");
+    try {
+      navigate(`/call/${await startCall(scenarioId)}`);
+    } catch (failure) {
+      setError(failure.message);
+      setStarting("");
+    }
+  };
+  return { start, starting, error };
+}
+
 export function Today() {
+  const { views } = useAppData();
+  const { today } = views;
+  const { start, starting, error } = useStartCall();
   return (
     <>
       <main className="screen">
         <div className="row between">
-          <h1 className="h1">Welcome back</h1>
-          <span className="pill">{TODAY.streakDays}-day streak</span>
+          <h1 className="h1">{today.heading}</h1>
+          {today.streakDays && <span className="pill">{today.streakDays}-day streak</span>}
         </div>
         <section className="card hero" aria-label="Today's call">
           <Orb size={64} variant="inverse" />
           <div className="label" style={{ color: "#d9dafb" }}>Today's call with Lia</div>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{TODAY.scenario}</div>
+          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{today.scenario.title}</div>
           <p style={{ fontSize: 14, lineHeight: 1.5, color: "#e4e5fc" }}>
-            About {TODAY.minutes} minutes. Lia asks, you answer by voice, and you get a report at the end.
+            About {today.scenario.minutes} minutes. Lia asks, you answer by voice, and you get a report at the end.
           </p>
-          <Link className="btn light" to="/call">Start call</Link>
+          <button type="button" className="btn light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
+            {starting ? "Starting" : "Start call"}
+          </button>
         </section>
-        <section className="card">
-          <div className="eyebrow">Warm-up · 2 minutes</div>
-          <div className="card-title">Say {TODAY.warmupCount} sentences from yesterday again</div>
-          <Link className="link" to="/practice">Start warm-up</Link>
-        </section>
-        <section className="card">
-          <div className="eyebrow">Yesterday's report</div>
-          <div className="card-title">{TODAY.lastReport}</div>
-          <Link className="link" to="/report">Open report</Link>
-        </section>
-        <p className="small muted" style={{ textAlign: "center" }}>
-          {TODAY.freeMinutesLeft} of {TODAY.freeMinutesPerDay} free minutes left today
-        </p>
+        {error && <p role="alert" className="notice bad">{error}</p>}
+        {today.warmupCount > 0 && (
+          <section className="card">
+            <div className="eyebrow">Warm-up · 2 minutes</div>
+            <div className="card-title">
+              Say {today.warmupCount} corrected sentence{today.warmupCount === 1 ? "" : "s"} again
+            </div>
+            <Link className="link" to="/practice">Start warm-up</Link>
+          </section>
+        )}
+        {today.lastReport && (
+          <section className="card">
+            <div className="eyebrow">{today.lastReport.label}</div>
+            <div className="card-title">{today.lastReport.text}</div>
+            <Link className="link" to={`/report/${today.lastReport.id}`}>Open report</Link>
+          </section>
+        )}
+        {today.allowance && (
+          <p className="small muted" style={{ textAlign: "center" }}>
+            {today.allowance.left} of {today.allowance.perDay} free minutes left today
+          </p>
+        )}
       </main>
       <Tabs />
     </>
@@ -126,83 +193,265 @@ function clock(seconds) {
   return `${m}:${s}`;
 }
 
-export function Call() {
+function CallFrame({ title, seconds, status, live, children, controls }) {
+  return (
+    <main className="screen roomy" style={{ gap: 20 }}>
+      <div className="row between call-top">
+        <span>{title}</span>
+        <span className="timer" aria-label="Call time">{clock(seconds)}</span>
+      </div>
+      <div className="call-stage">
+        <div className="ring">
+          <Orb size={124} variant="call" live={live} />
+        </div>
+        <h1 className="h1" style={{ fontSize: 22 }} aria-live="polite">{status}</h1>
+      </div>
+      {children}
+      <div className="call-controls push">{controls}</div>
+    </main>
+  );
+}
+
+// Sample call: fixed lines, no microphone, no network.
+function SampleCall() {
+  const { views } = useAppData();
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
-  const [typing, setTyping] = useState(false);
   useEffect(() => {
     const id = setInterval(() => setSeconds((value) => value + 1), 1000);
     return () => clearInterval(id);
   }, []);
   return (
-    <main className="screen roomy" style={{ gap: 20 }}>
-      <div className="row between call-top">
-        <span>{TODAY.scenario}</span>
-        <span className="timer" aria-label="Call time">{clock(seconds)}</span>
-      </div>
-      <div className="call-stage">
-        <div className="ring">
-          <Orb size={124} variant="call" live={!muted} />
-        </div>
-        <h1 className="h1" style={{ fontSize: 22 }} aria-live="polite">
-          {muted ? "You are muted" : "Lia is listening"}
-        </h1>
-      </div>
+    <CallFrame
+      title={views.today.scenario.title}
+      seconds={seconds}
+      status={muted ? "You are muted" : "Lia is listening"}
+      live={!muted}
+      controls={
+        <>
+          <button type="button" className="call-btn" aria-pressed={muted} onClick={() => setMuted((value) => !value)}>
+            {muted ? "Unmute" : "Mute"}
+          </button>
+          <button type="button" className="call-btn" disabled>Type instead</button>
+          <Link className="call-btn end" to="/report/sample">End call</Link>
+        </>
+      }
+    >
       {CALL_SCRIPT.map((line) => (
         <div key={line.who} className={`bubble ${line.who === "Lia" ? "liya" : "you"}`}>
           <span className="who">{line.who}</span>
           <span>{line.text}</span>
         </div>
       ))}
-      {typing && (
-        <form className="type-box" onSubmit={(event) => event.preventDefault()}>
-          <label htmlFor="typed" style={{ position: "absolute", left: -9999 }}>Type your answer</label>
-          <input id="typed" placeholder="Type your answer" autoComplete="off" />
-          <button type="submit" className="call-btn" style={{ padding: "0 16px", minHeight: 48 }}>Send</button>
-        </form>
-      )}
-      <div className="call-controls push">
-        <button type="button" className="call-btn" aria-pressed={muted} onClick={() => setMuted((value) => !value)}>
-          {muted ? "Unmute" : "Mute"}
-        </button>
-        <button type="button" className="call-btn" aria-pressed={typing} onClick={() => setTyping((value) => !value)}>
-          Type instead
-        </button>
-        <Link className="call-btn end" to="/report">End call</Link>
-      </div>
-    </main>
+    </CallFrame>
   );
 }
 
+const CALL_STATUS = {
+  loading: "Connecting",
+  ready: "Your turn",
+  recording: "Lia is listening",
+  transcribing: "Working out what you said",
+  thinking: "Lia is thinking",
+  speaking: "Lia is speaking",
+  saving: "Preparing your report",
+  completed: "Call finished",
+  error: "Could not open this call",
+};
+
+function LiveCall({ sessionId }) {
+  const navigate = useNavigate();
+  const { refresh } = useAppData();
+  const call = useConversation(sessionId);
+  const [typing, setTyping] = useState(false);
+  const spokeOpening = useRef(false);
+  const { session, state } = call;
+
+  useEffect(() => {
+    if (state === "completed") refresh().finally(() => navigate(`/report/${sessionId}`, { replace: true }));
+  }, [state, sessionId]);
+
+  if (state === "error" && !session) {
+    return <Message title={CALL_STATUS.error} text={call.error} action="Back to Today" onAction={() => navigate("/today")} />;
+  }
+
+  const transcript = session?.transcript || [];
+  const lastLia = [...transcript].reverse().find((turn) => turn.role === "assistant");
+  const lastYou = [...transcript].reverse().find((turn) => turn.role === "user");
+  const answers = session?.revision || 0;
+  const waiting = ["thinking", "transcribing", "saving", "loading"].includes(state);
+  const recording = state === "recording";
+  const openingPending = !spokeOpening.current && answers === 0 && state === "ready";
+
+  const speak = () => {
+    // The first tap plays Lia's opening line, since browsers only allow sound
+    // after the learner has touched the page. The next tap records.
+    if (openingPending && lastLia) {
+      spokeOpening.current = true;
+      call.repeat(lastLia.content);
+      return;
+    }
+    spokeOpening.current = true;
+    call.listen();
+  };
+  const end = () => {
+    if (answers < 2) {
+      call.stop();
+      navigate("/today");
+      return;
+    }
+    call.complete();
+  };
+
+  return (
+    <CallFrame
+      title="Call with Lia"
+      seconds={call.seconds}
+      status={CALL_STATUS[state] || "Your turn"}
+      live={recording || state === "speaking"}
+      controls={
+        <>
+          <button type="button" className="call-btn primary" aria-pressed={recording} onClick={speak} disabled={waiting || state === "speaking"}>
+            {recording ? "Stop" : openingPending ? "Hear Lia" : "Speak"}
+          </button>
+          <button type="button" className="call-btn" aria-pressed={typing} onClick={() => setTyping((value) => !value)} disabled={waiting}>
+            Type instead
+          </button>
+          <button type="button" className="call-btn end" onClick={end} disabled={state === "saving" || state === "loading"}>
+            {answers < 2 ? "Leave" : "End call"}
+          </button>
+        </>
+      }
+    >
+      {lastYou?.correction && (
+        <div className="bubble fix">
+          <span className="who">Say it like this</span>
+          <span style={{ fontWeight: 700 }}>{lastYou.correction.corrected}</span>
+          {lastYou.correction.explanation && <span className="small">{lastYou.correction.explanation}</span>}
+          <button type="button" className="link on-night" onClick={() => call.repeat(lastYou.correction.corrected)} disabled={waiting || recording}>
+            Hear it
+          </button>
+        </div>
+      )}
+      {lastLia && (
+        <div className="bubble liya">
+          <span className="who">Lia</span>
+          <span>{lastLia.content}</span>
+        </div>
+      )}
+      {(lastYou || call.draft) && (
+        <div className="bubble you">
+          <span className="who">You</span>
+          <span>{state === "transcribing" || state === "thinking" ? call.draft || lastYou?.content : lastYou?.content || call.draft}</span>
+        </div>
+      )}
+      {call.error && <p role="alert" className="notice bad on-night">{call.error}</p>}
+      {answers < 2 && state === "ready" && !call.error && (
+        <p className="small" style={{ color: "var(--night-muted)", textAlign: "center" }}>
+          Answer at least twice to get a report at the end.
+        </p>
+      )}
+      {typing && (
+        <form
+          className="type-box"
+          onSubmit={(event) => {
+            event.preventDefault();
+            spokeOpening.current = true;
+            call.send(call.draft);
+          }}
+        >
+          <label htmlFor="typed" className="hidden-label">Type your answer</label>
+          <input id="typed" placeholder="Type your answer" autoComplete="off" maxLength={2000}
+            value={call.draft} onChange={(event) => call.setDraft(event.target.value)} disabled={waiting} />
+          <button type="submit" className="call-btn" style={{ padding: "0 16px", minHeight: 48 }} disabled={waiting || !call.draft.trim()}>
+            Send
+          </button>
+        </form>
+      )}
+    </CallFrame>
+  );
+}
+
+export function Call() {
+  const { live } = useAppData();
+  const { id } = useParams();
+  return live ? <LiveCall key={id} sessionId={id} /> : <SampleCall />;
+}
+
 export function Report() {
+  const { live } = useAppData();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [view, setView] = useState(live ? null : SAMPLE_REPORT);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!live) return undefined;
+    const controller = new AbortController();
+    setError("");
+    setView(null);
+    coach("session", { sessionId: id }, controller.signal)
+      .then(({ session }) => {
+        if (session.status !== "completed") navigate(`/call/${id}`, { replace: true });
+        else setView(reportView(session));
+      })
+      .catch((failure) => {
+        if (!controller.signal.aborted) setError(failure.message);
+      });
+    return () => controller.abort();
+  }, [live, id, attempt]);
+
+  if (error) return <Message title="Could not open this report" text={error} action="Try again" onAction={() => setAttempt((value) => value + 1)} />;
+  if (!view) return <Message title="Opening your report" busy />;
+
   return (
     <main className="screen roomy" style={{ gap: 18, paddingTop: 20 }}>
       <Link className="link" to="/today" style={{ alignSelf: "flex-start" }}>Back to Today</Link>
       <div className="stack" style={{ gap: 4 }}>
         <h1 className="h1" style={{ fontSize: 28 }}>Call report</h1>
         <p className="muted" style={{ fontSize: 14 }}>
-          {REPORT.scenario} · {REPORT.minutes} minutes · {REPORT.when}
+          {view.scenario} · {view.minutes} minute{view.minutes === 1 ? "" : "s"} · {view.when}
         </p>
       </div>
-      <section className="card good">
-        <div className="label" style={{ color: "var(--good)", fontWeight: 800 }}>What went well</div>
-        {REPORT.wentWell.map((line) => (
-          <p key={line} style={{ fontSize: 15, lineHeight: 1.45 }}>{line}</p>
-        ))}
-      </section>
-      <h2 className="h2" style={{ fontSize: 18 }}>Three things to fix</h2>
-      {REPORT.fixes.map((fix) => (
+      {view.summary && <p style={{ fontSize: 15, lineHeight: 1.5 }}>{view.summary}</p>}
+      {view.wentWell.length > 0 && (
+        <section className="card good">
+          <div className="label" style={{ color: "var(--good)", fontWeight: 800 }}>What went well</div>
+          {view.wentWell.map((line) => (
+            <p key={line} style={{ fontSize: 15, lineHeight: 1.45 }}>{line}</p>
+          ))}
+        </section>
+      )}
+      <h2 className="h2" style={{ fontSize: 18 }}>
+        {view.fixes.length ? "Things to fix" : "Nothing to fix this time"}
+      </h2>
+      {view.fixes.map((fix) => (
         <section key={fix.right} className="card" style={{ padding: 16 }}>
-          <div className="wrong"><span style={{ position: "absolute", left: -9999 }}>You said: </span>{fix.wrong}</div>
-          <div className="right"><span style={{ position: "absolute", left: -9999 }}>Better: </span>{fix.right}</div>
-          <p className="small muted">{fix.rule}</p>
+          <div className="wrong"><span className="hidden-label">You said: </span>{fix.wrong}</div>
+          <div className="right"><span className="hidden-label">Better: </span>{fix.right}</div>
+          {fix.rule && <p className="small muted">{fix.rule}</p>}
         </section>
       ))}
+      {view.nextSteps.length > 0 && (
+        <>
+          <h2 className="h2" style={{ fontSize: 18 }}>What to do next</h2>
+          <div className="list">
+            {view.nextSteps.map((step) => (
+              <div key={step}><span style={{ fontSize: 15, lineHeight: 1.45 }}>{step}</span></div>
+            ))}
+          </div>
+        </>
+      )}
       <div className="stack" style={{ gap: 4 }}>
         <h2 className="h2" style={{ fontSize: 18 }}>Say it again</h2>
-        <p className="small muted">Measured from your voice, only on sentences you repeated.</p>
+        <p className="small muted">
+          {view.repeats
+            ? "Measured from your voice, only on sentences you repeated."
+            : "Pronunciation scores are not available yet. This report is based on the words of your answers."}
+        </p>
       </div>
-      {REPORT.repeats.map((repeat) => (
+      {(view.repeats || []).map((repeat) => (
         <section key={repeat.sentence} className="card" style={{ padding: 16, gap: 10 }}>
           <div className="row between">
             <div style={{ fontSize: 15, fontWeight: 700 }}>{repeat.sentence}</div>
@@ -221,54 +470,96 @@ export function Report() {
         </section>
       ))}
       <div className="stack push" style={{ gap: 8 }}>
-        <Link className="btn" to="/practice">Practise these now</Link>
-        <Link className="link center" to="/today">Done</Link>
+        {view.fixes.length > 0 && <Link className="btn" to="/practice">Practise these now</Link>}
+        <Link className={view.fixes.length ? "link center" : "btn"} to="/today">Done</Link>
       </div>
     </main>
   );
 }
 
 export function Practice() {
+  const { views } = useAppData();
+  const { practice } = views;
+  const { start, starting, error: startError } = useStartCall();
   const [index, setIndex] = useState(0);
-  const total = PRACTICE.drills.length;
+  const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState("");
+  const total = practice.drills.length;
+  const sentence = practice.drills[index % Math.max(total, 1)];
+
+  const listen = async () => {
+    if (playing || !sentence) return;
+    setPlaying(true);
+    setError("");
+    try {
+      const { audio } = await request("voice/speak", { text: sentence.slice(0, 400), language: "en-IN" });
+      if ((await playback(audio).done) === "blocked") throw new Error("Audio could not play on this device.");
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPlaying(false);
+    }
+  };
+
   return (
     <>
       <main className="screen">
         <h1 className="h1">Practice</h1>
-        <section className="card focus" aria-label="Say it again drill">
-          <div className="eyebrow" style={{ color: "var(--primary-deep)" }}>
-            Say it again · {index + 1} of {total}
-          </div>
-          <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.25 }} aria-live="polite">
-            {PRACTICE.drills[index]}
-          </div>
-          <p className="small muted">Listening and recording are not connected yet in this build.</p>
-          <div className="choices c2" style={{ gap: 10, marginTop: 4 }}>
-            <button type="button" className="btn ghost mid" disabled>Listen</button>
-            <button type="button" className="btn mid" onClick={() => setIndex((value) => (value + 1) % total)}>
-              Next
-            </button>
-          </div>
-        </section>
-        <h2 className="h2">Your mistakes</h2>
-        <div className="list">
-          {PRACTICE.mistakes.map((mistake) => (
-            <div key={mistake.title}>
-              <span className="item-title">{mistake.title}</span>
-              <span className="item-sub">{mistake.note}</span>
+        {total > 0 ? (
+          <section className="card focus" aria-label="Say it again drill">
+            <div className="eyebrow" style={{ color: "var(--primary-deep)" }}>
+              Say it again · {(index % total) + 1} of {total}
             </div>
-          ))}
-        </div>
-        <h2 className="h2">Saved words</h2>
-        <div className="wrap">
-          {PRACTICE.words.map((word) => (
-            <span key={word} className="pill word">{word}</span>
-          ))}
-        </div>
+            <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.25 }} aria-live="polite">{sentence}</div>
+            <p className="small muted">
+              {practice.canListen ? "Listen, then say it aloud yourself." : "Read it aloud yourself. Listening is not connected in this build."}
+            </p>
+            {error && <p role="alert" className="notice bad">{error}</p>}
+            <div className="choices c2" style={{ gap: 10, marginTop: 4 }}>
+              <button type="button" className="btn ghost mid" onClick={listen} disabled={!practice.canListen || playing}>
+                {playing ? "Playing" : "Listen"}
+              </button>
+              <button type="button" className="btn mid" onClick={() => setIndex((value) => (value + 1) % total)}>
+                Next
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="card">
+            <div className="card-title">No sentences to repeat yet</div>
+            <p className="small muted">After your first call, the sentences Lia corrected appear here.</p>
+          </section>
+        )}
+        {practice.mistakes.length > 0 && (
+          <>
+            <h2 className="h2">Your mistakes</h2>
+            <div className="list">
+              {practice.mistakes.map((mistake) => (
+                <div key={mistake.title}>
+                  <span className="item-title">{mistake.title}</span>
+                  <span className="item-sub">{mistake.note}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {practice.words && (
+          <>
+            <h2 className="h2">Saved words</h2>
+            <div className="wrap">
+              {practice.words.map((word) => (
+                <span key={word} className="pill word">{word}</span>
+              ))}
+            </div>
+          </>
+        )}
         <h2 className="h2">Scenarios</h2>
+        {startError && <p role="alert" className="notice bad">{startError}</p>}
         <div className="scenarios">
-          {PRACTICE.scenarios.map((scenario) => (
-            <Link key={scenario} className="scenario" to="/call">{scenario}</Link>
+          {practice.scenarios.map((scenario) => (
+            <button key={scenario.title} type="button" className="scenario" onClick={() => start(scenario.id)} disabled={!!starting}>
+              {scenario.title}
+            </button>
           ))}
         </div>
       </main>
@@ -277,19 +568,32 @@ export function Practice() {
   );
 }
 
-export function Progress({ setup, onReset }) {
-  const peak = Math.max(...PROGRESS.week.map((day) => day.minutes), 1);
-  const summary = PROGRESS.week.map((day) => `${day.day} ${day.minutes}`).join(", ");
+export function Progress() {
+  const { live, views, setup, redoSetup, signOut, user } = useAppData();
+  const { progress } = views;
+  const navigate = useNavigate();
+  const peak = Math.max(...progress.week.map((day) => day.minutes), 1);
+  const summary = progress.week.map((day) => `${day.day} ${day.minutes}`).join(", ");
   const { pathname } = useLocation();
+  const [error, setError] = useState("");
   useEffect(() => {
     if (pathname === "/progress/profile") document.getElementById("profile")?.scrollIntoView();
   }, [pathname]);
+  const leave = async () => {
+    setError("");
+    try {
+      await signOut();
+      navigate("/");
+    } catch (failure) {
+      setError(failure.message);
+    }
+  };
   return (
     <>
       <main className="screen">
         <h1 className="h1">Progress</h1>
         <div className="stats">
-          {PROGRESS.stats.map((stat) => (
+          {progress.stats.map((stat) => (
             <div key={stat.label} className="stat">
               <b>{stat.value}</b>
               <span>{stat.label}</span>
@@ -299,59 +603,87 @@ export function Progress({ setup, onReset }) {
         <section className="card" style={{ gap: 14 }}>
           <div className="label" style={{ fontSize: 15, fontWeight: 800 }}>Minutes spoken each day</div>
           <div className="bars" role="img" aria-label={`Minutes spoken: ${summary}`}>
-            {PROGRESS.week.map((day) => (
+            {progress.week.map((day, i) => (
               <div
-                key={day.day}
+                key={i}
                 className={`bar ${day.minutes === 0 ? "zero" : ""}`}
                 title={`${day.day}: ${day.minutes} minutes`}
-                style={{ height: day.minutes === 0 ? 3 : Math.round((day.minutes / peak) * 110) }}
+                style={{ height: day.minutes === 0 ? 3 : Math.max(6, Math.round((day.minutes / peak) * 110)) }}
               />
             ))}
           </div>
           <div className="days" aria-hidden="true">
-            {PROGRESS.week.map((day) => (
-              <div key={day.day}>{day.short}</div>
+            {progress.week.map((day, i) => (
+              <div key={i}>{day.short}</div>
             ))}
           </div>
         </section>
-        <section className="card" style={{ gap: 4 }}>
-          <div className="label" style={{ fontSize: 15, fontWeight: 800 }}>Say-it-again score</div>
-          <div className="trend">
-            <b>{PROGRESS.score.now}</b>
-            <span>{PROGRESS.score.change}</span>
-          </div>
-          <p className="small muted">Average out of 10, from repeated sentences only.</p>
-        </section>
+        {progress.score && (
+          <section className="card" style={{ gap: 4 }}>
+            <div className="label" style={{ fontSize: 15, fontWeight: 800 }}>Say-it-again score</div>
+            <div className="trend">
+              <b>{progress.score.now}</b>
+              <span>{progress.score.change}</span>
+            </div>
+            <p className="small muted">Average out of 10, from repeated sentences only.</p>
+          </section>
+        )}
         <h2 className="h2">Recent calls</h2>
-        <div className="list">
-          {PROGRESS.calls.map((call) => (
-            <Link key={call.title} to="/report">
-              <span className="item-title">{call.title}</span>
-              <span className="item-sub">{call.note}</span>
-            </Link>
-          ))}
-        </div>
+        {progress.calls.length > 0 ? (
+          <div className="list">
+            {progress.calls.map((call, i) => (
+              <Link key={i} to={`/report/${call.id}`}>
+                <span className="item-title">{call.title}</span>
+                <span className="item-sub">{call.note}</span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="small muted">Your finished calls appear here.</p>
+        )}
         <h2 className="h2" id="profile">Profile</h2>
         <div className="list">
+          {user?.email && (
+            <div className="row between">
+              <span className="item-title">Signed in as</span>
+              <span className="muted" style={{ fontSize: 14, overflowWrap: "anywhere", textAlign: "right" }}>{user.email}</span>
+            </div>
+          )}
           <div className="row between">
             <span className="item-title">Explanations in</span>
             <span className="muted" style={{ fontSize: 14 }}>{setup.language}</span>
           </div>
           <div className="row between">
-            <span className="item-title">Daily reminder</span>
-            <span className="muted" style={{ fontSize: 14 }}>{PROGRESS.reminder}</span>
+            <span className="item-title">Level and goal</span>
+            <span className="muted" style={{ fontSize: 14, textAlign: "right" }}>{setup.level} · {setup.goal}</span>
           </div>
-          <div className="row between">
-            <span>
-              <span className="item-title">{PROGRESS.plan.name}</span>
-              <span className="item-sub">{PROGRESS.plan.allowance}</span>
-            </span>
-            <span className="muted" style={{ fontSize: 14, fontWeight: 700 }}>{PROGRESS.plan.upgrade}</span>
-          </div>
+          {progress.reminder && (
+            <div className="row between">
+              <span className="item-title">Daily reminder</span>
+              <span className="muted" style={{ fontSize: 14 }}>{progress.reminder}</span>
+            </div>
+          )}
+          {progress.plan && (
+            <div className="row between">
+              <span>
+                <span className="item-title">{progress.plan.name}</span>
+                <span className="item-sub">{progress.plan.allowance}</span>
+              </span>
+              <span className="muted" style={{ fontSize: 14, fontWeight: 700 }}>{progress.plan.upgrade}</span>
+            </div>
+          )}
           <div>
-            <button type="button" className="link" onClick={onReset}>Change my setup answers</button>
+            <button type="button" className="link" onClick={() => { redoSetup(); navigate("/"); }}>
+              Change my setup answers
+            </button>
           </div>
+          {live && (
+            <div>
+              <button type="button" className="link" onClick={leave}>Sign out</button>
+            </div>
+          )}
         </div>
+        {error && <p role="alert" className="notice bad">{error}</p>}
       </main>
       <Tabs />
     </>

@@ -1,68 +1,57 @@
 import React, { useEffect, useState } from "react";
-import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { DEFAULT_SETUP } from "./sample";
-import { Welcome, Today, Call, Report, Practice, Progress } from "./screens";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { supabase } from "../config/supabase";
+import { AuthProvider } from "../hooks/useAuth";
+import { AppDataProvider, useAppData } from "./data";
+import SignIn from "./SignIn";
+import { Welcome, Today, Call, Report, Practice, Progress, Message } from "./screens";
 import "./app.css";
 
-const STORE_KEY = "speaksmart.setup.v1";
-
-function loadSetup() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    if (saved && typeof saved === "object") return { ...DEFAULT_SETUP, ...saved, done: saved.done === true };
-  } catch {
-    // Unreadable storage falls back to the defaults.
-  }
-  return { ...DEFAULT_SETUP, done: false };
-}
-
 function Shell() {
-  const [setup, setSetup] = useState(loadSetup);
+  const data = useAppData();
   const location = useLocation();
-  const navigate = useNavigate();
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(setup));
-    } catch {
-      // Private browsing may refuse storage; the app still works for this visit.
-    }
-  }, [setup]);
+    // A password-reset link signs the learner in and raises this event; they
+    // must choose a new password before going any further.
+    if (!supabase) return undefined;
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecovering(true);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     // The Profile tab scrolls to its own section; every other screen starts at the top.
     if (location.pathname !== "/progress/profile") window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  const change = (patch) => setSetup((current) => ({ ...current, ...patch }));
-  const reset = () => {
-    change({ done: false });
-    navigate("/");
-  };
-  const needsSetup = (element) => (setup.done ? element : <Navigate to="/" replace />);
-  const night = location.pathname === "/call";
+  const night = location.pathname.startsWith("/call") && data.hasProfile && (!data.live || !!data.user);
+  let body;
+  if (data.authLoading) body = <Message title="Opening SpeakSmart" busy />;
+  else if (data.authError) body = <Message title="Could not check your sign-in" text={data.authError} action="Reload" onAction={() => window.location.reload()} />;
+  else if (data.live && recovering) body = <SignIn initialMode="reset" onPasswordUpdated={() => setRecovering(false)} />;
+  else if (data.live && !data.user) body = <SignIn />;
+  else if (data.status === "loading") body = <Message title="Loading your practice" busy />;
+  else if (data.status === "error") body = <Message title="Could not load your practice" text={data.error} action="Try again" onAction={data.refresh} />;
+  else if (!data.hasProfile) body = <Welcome />;
+  else
+    body = (
+      <Routes>
+        <Route path="/today" element={<Today />} />
+        <Route path="/call/:id" element={<Call />} />
+        <Route path="/report/:id" element={<Report />} />
+        <Route path="/practice" element={<Practice />} />
+        <Route path="/progress/*" element={<Progress />} />
+        <Route path="*" element={<Navigate to="/today" replace />} />
+      </Routes>
+    );
 
   return (
     <div className={`shell ${night ? "night" : ""}`}>
-      {!night && <div className="sample-note">Preview build with sample data</div>}
-      <Routes>
-        <Route
-          path="/"
-          element={
-            setup.done ? (
-              <Navigate to="/today" replace />
-            ) : (
-              <Welcome setup={setup} onChange={change} onDone={() => change({ done: true })} />
-            )
-          }
-        />
-        <Route path="/today" element={needsSetup(<Today />)} />
-        <Route path="/call" element={needsSetup(<Call />)} />
-        <Route path="/report" element={needsSetup(<Report />)} />
-        <Route path="/practice" element={needsSetup(<Practice />)} />
-        <Route path="/progress/*" element={needsSetup(<Progress setup={setup} onReset={reset} />)} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      {!data.live && !night && <div className="sample-note">Preview build with sample data</div>}
+      {body}
     </div>
   );
 }
@@ -74,7 +63,11 @@ const Router = import.meta.env.BASE_URL === "/" ? BrowserRouter : HashRouter;
 export default function App() {
   return (
     <Router>
-      <Shell />
+      <AuthProvider>
+        <AppDataProvider>
+          <Shell />
+        </AppDataProvider>
+      </AuthProvider>
     </Router>
   );
 }

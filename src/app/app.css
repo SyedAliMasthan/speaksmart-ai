@@ -290,3 +290,31 @@ h1, h2, p { margin: 0; }
   align-items: center;
 }
 .scenario:hover { background: var(--primary-tint); }
+
+/* Forms, notices and states added with sign-in and the live call */
+button:disabled { opacity: 0.55; cursor: default; }
+.hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.form { gap: 14px; }
+.form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
+.form input {
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  padding: 0 14px;
+}
+.form .small { font-weight: 500; }
+.notice { font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; background: var(--primary-tint); color: var(--primary-deep); font-weight: 600; }
+.notice.bad { background: #fbe3e8; color: #8a1f38; }
+.notice.bad.on-night { background: #4a1a2a; color: #ffd5de; }
+button.scenario { text-align: left; font-family: inherit; }
+.bubble.fix { background: #fff; color: var(--ink); }
+.bubble.fix .who { color: var(--primary-deep); }
+.bubble.fix .small { color: var(--muted); }
+.link.on-night { align-self: flex-start; }
+.call-btn.primary { background: var(--orb); border-color: var(--orb); font-weight: 800; }
+.call-btn.primary[aria-pressed="true"] { background: #fff; color: var(--night); border-color: #fff; }

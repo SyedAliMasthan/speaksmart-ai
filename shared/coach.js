@@ -28,7 +28,7 @@ export const SCENARIOS = [
     icon: "sun",
     color: "peach",
     description: "Turn everyday moments into a natural conversation.",
-    opening: "Hi, I’m Liya. What has been the best part of your day so far?",
+    opening: "Hi, I’m Lia. What has been the best part of your day so far?",
     instruction:
       "Discuss the learner’s day. Ask specific, friendly follow-up questions.",
   },
@@ -42,7 +42,7 @@ export const SCENARIOS = [
     color: "lavender",
     description: "Meet someone new and tell your story.",
     opening:
-      "Hi, I’m Liya. Imagine we’ve just met. What would you like me to know about you?",
+      "Hi, I’m Lia. Imagine we’ve just met. What would you like me to know about you?",
     instruction:
       "Role-play meeting someone for the first time. Help with introductions.",
   },

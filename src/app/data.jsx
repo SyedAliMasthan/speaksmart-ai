@@ -1,0 +1,115 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { supabase } from "../config/supabase";
+import { useAuth } from "../hooks/useAuth";
+import { coach } from "../coach/api";
+import { DEFAULT_SETUP } from "./sample";
+import { GOAL_MAP, LEVEL_MAP, SAMPLE_VIEWS, liveViews, setupFromProfile } from "./views";
+
+export { SAMPLE_REPORT, reportView } from "./views";
+
+// "live" when the build has a Supabase project configured; otherwise the app
+// runs on the sample content in sample.js and says so on screen.
+export const LIVE = !!supabase;
+
+const STORE_KEY = "speaksmart.setup.v1";
+
+function loadSampleSetup() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && typeof saved === "object") return { ...DEFAULT_SETUP, ...saved, done: saved.done === true };
+  } catch {
+    // Unreadable storage falls back to the defaults.
+  }
+  return { ...DEFAULT_SETUP, done: false };
+}
+
+const DataContext = createContext(null);
+
+export function AppDataProvider({ children }) {
+  const { user, loading: authLoading, error: authError, signOut } = useAuth();
+  const [overview, setOverview] = useState(null);
+  const [status, setStatus] = useState(LIVE ? "loading" : "ready");
+  const [error, setError] = useState("");
+  const [sampleSetup, setSampleSetup] = useState(loadSampleSetup);
+  const [redo, setRedo] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!LIVE) return;
+    setError("");
+    try {
+      setOverview(await coach("overview"));
+      setStatus("ready");
+    } catch (failure) {
+      setError(failure.message);
+      setStatus("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!LIVE) return;
+    if (!user) {
+      setOverview(null);
+      setStatus("loading");
+      return;
+    }
+    setStatus("loading");
+    refresh();
+  }, [user?.id, refresh]);
+
+  useEffect(() => {
+    if (LIVE) return;
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(sampleSetup));
+    } catch {
+      // Private browsing may refuse storage; the app still works for this visit.
+    }
+  }, [sampleSetup]);
+
+  const value = useMemo(() => {
+    const saveSetup = async (setup) => {
+      if (!LIVE) {
+        setSampleSetup({ ...setup, done: true });
+        return;
+      }
+      await coach("profile", {
+        native_language: setup.language,
+        level: LEVEL_MAP[setup.level],
+        goal: GOAL_MAP[setup.goal],
+        daily_minutes: 10,
+      });
+      await refresh();
+      setRedo(false);
+    };
+    const startCall = async (scenarioId) => {
+      if (!LIVE) return "sample";
+      const sessionId = crypto.randomUUID();
+      await coach("start", { sessionId, scenarioId });
+      return sessionId;
+    };
+    const profile = LIVE ? overview?.profile || null : sampleSetup.done ? sampleSetup : null;
+    return {
+      live: LIVE,
+      user,
+      authLoading: LIVE && authLoading,
+      authError,
+      signOut,
+      status,
+      error,
+      refresh,
+      hasProfile: !!profile && !redo,
+      setup: LIVE ? setupFromProfile(overview?.profile) : sampleSetup,
+      redoSetup: () => (LIVE ? setRedo(true) : setSampleSetup((current) => ({ ...current, done: false }))),
+      saveSetup,
+      startCall,
+      views: LIVE ? (overview ? liveViews(overview) : null) : SAMPLE_VIEWS,
+    };
+  }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo]);
+
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useAppData() {
+  const context = useContext(DataContext);
+  if (!context) throw new Error("useAppData requires AppDataProvider");
+  return context;
+}

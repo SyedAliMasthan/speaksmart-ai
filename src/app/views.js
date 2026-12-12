@@ -1,0 +1,169 @@
+// What each screen shows, worked out from the server's data (or the sample
+// content). No React and no network here, so it can be unit tested.
+import { LEVELS, GOALS, SCENARIOS, scenarioById, recommendedScenario } from "../../shared/coach.js";
+import { DEFAULT_SETUP, SETUP_OPTIONS, TODAY, REPORT, PRACTICE, PROGRESS } from "./sample.js";
+
+export const LEVEL_MAP = Object.fromEntries(SETUP_OPTIONS.level.map((label, i) => [label, LEVELS[i]]));
+export const GOAL_MAP = Object.fromEntries(SETUP_OPTIONS.goal.map((label, i) => [label, GOALS[i]]));
+const reverse = (map, value, fallback) => Object.keys(map).find((key) => map[key] === value) || fallback;
+
+export function setupFromProfile(profile) {
+  if (!profile) return { ...DEFAULT_SETUP };
+  return {
+    language: SETUP_OPTIONS.language.includes(profile.native_language) ? profile.native_language : DEFAULT_SETUP.language,
+    level: reverse(LEVEL_MAP, profile.level, DEFAULT_SETUP.level),
+    goal: reverse(GOAL_MAP, profile.goal, DEFAULT_SETUP.goal),
+  };
+}
+
+const dayKey = (value) => {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+};
+const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
+const minutesOf = (session) => Math.round((session.duration_seconds || 0) / 60);
+const correctionsOf = (session) => session.report?.corrections || [];
+
+function whenLabel(value) {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(value).setHours(0, 0, 0, 0)) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function streakDays(completed) {
+  const days = new Set(completed.map((session) => dayKey(session.completed_at || session.created_at)));
+  const cursor = new Date();
+  if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let count = 0;
+  while (days.has(dayKey(cursor))) {
+    count += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return count;
+}
+
+const CATEGORY = { grammar: "Grammar", vocabulary: "Word choice", clarity: "Clearer sentences" };
+
+// Turns the server's overview into what each screen shows. Anything the server
+// does not measure yet (pronunciation score, allowance, saved words) is left out
+// rather than filled with an invented value.
+export function liveViews(overview) {
+  const profile = overview.profile;
+  const completed = overview.sessions.filter((session) => session.status === "completed" && session.report);
+  const latest = completed[0] || null;
+  const recentFixes = completed.slice(0, 5).flatMap(correctionsOf);
+  const scenario = scenarioById(recommendedScenario(profile?.goal)) || SCENARIOS[0];
+  const title = (session) => scenarioById(session.scenario_id)?.title || "Practice call";
+
+  const week = [];
+  for (let back = 6; back >= 0; back -= 1) {
+    const date = new Date();
+    date.setDate(date.getDate() - back);
+    const minutes = completed
+      .filter((session) => dayKey(session.completed_at || session.created_at) === dayKey(date))
+      .reduce((sum, session) => sum + minutesOf(session), 0);
+    const day = date.toLocaleDateString("en-IN", { weekday: "long" });
+    week.push({ day, short: day[0], minutes });
+  }
+  const weekStart = new Date();
+  weekStart.setDate(weekStart.getDate() - 6);
+  weekStart.setHours(0, 0, 0, 0);
+  const thisWeek = completed.filter((session) => new Date(session.completed_at || session.created_at) >= weekStart);
+
+  const byCategory = {};
+  for (const fix of recentFixes) byCategory[fix.category] = (byCategory[fix.category] || 0) + 1;
+
+  return {
+    capabilities: overview.capabilities,
+    today: {
+      heading: completed.length ? "Welcome back" : "Welcome",
+      streakDays: streakDays(completed) || null,
+      scenario: { id: scenario.id, title: scenario.title, minutes: scenario.minutes },
+      warmupCount: Math.min(recentFixes.length, 3),
+      lastReport: latest
+        ? { id: latest.id, label: `${whenLabel(latest.completed_at || latest.created_at)}'s report`, text: `${plural(correctionsOf(latest).length, "thing")} to fix` }
+        : null,
+      allowance: null,
+    },
+    practice: {
+      drills: recentFixes.map((fix) => fix.corrected).filter(Boolean).slice(0, 10),
+      mistakes: Object.entries(byCategory).map(([category, count]) => ({
+        title: CATEGORY[category] || "Other",
+        note: `${plural(count, "correction")} in your recent calls`,
+      })),
+      words: null,
+      scenarios: SCENARIOS.map((item) => ({ id: item.id, title: item.title })),
+      canListen: !!overview.capabilities?.voice,
+    },
+    progress: {
+      stats: [
+        { value: thisWeek.length, label: "Calls this week" },
+        { value: thisWeek.reduce((sum, session) => sum + minutesOf(session), 0), label: "Minutes spoken" },
+        { value: thisWeek.reduce((sum, session) => sum + correctionsOf(session).length, 0), label: "Corrections" },
+      ],
+      week,
+      score: null,
+      calls: completed.slice(0, 5).map((session) => ({
+        id: session.id,
+        title: title(session),
+        note: `${whenLabel(session.completed_at || session.created_at)} · ${plural(minutesOf(session), "minute")} · ${plural(correctionsOf(session).length, "fix", "fixes")}`,
+      })),
+      reminder: null,
+      plan: null,
+    },
+  };
+}
+
+export function reportView(session) {
+  const report = session.report || {};
+  return {
+    scenario: scenarioById(session.scenario_id)?.title || "Practice call",
+    minutes: minutesOf(session),
+    when: whenLabel(session.completed_at || session.created_at).toLowerCase(),
+    summary: report.summary || "",
+    wentWell: report.strengths || [],
+    fixes: (report.corrections || []).map((fix) => ({ wrong: fix.original, right: fix.corrected, rule: fix.explanation })),
+    nextSteps: report.next_steps || [],
+    repeats: null,
+  };
+}
+
+export const SAMPLE_VIEWS = {
+  capabilities: { chat: false, voice: false, pronunciation: false },
+  today: {
+    heading: "Welcome back",
+    streakDays: TODAY.streakDays,
+    scenario: { id: "interview", title: TODAY.scenario, minutes: TODAY.minutes },
+    warmupCount: TODAY.warmupCount,
+    lastReport: { id: "sample", label: "Yesterday's report", text: TODAY.lastReport },
+    allowance: { left: TODAY.freeMinutesLeft, perDay: TODAY.freeMinutesPerDay },
+  },
+  practice: {
+    drills: PRACTICE.drills,
+    mistakes: PRACTICE.mistakes,
+    words: PRACTICE.words,
+    scenarios: PRACTICE.scenarios.map((title) => ({ id: "sample", title })),
+    canListen: false,
+  },
+  progress: {
+    stats: PROGRESS.stats,
+    week: PROGRESS.week,
+    score: PROGRESS.score,
+    calls: PROGRESS.calls.map((call) => ({ ...call, id: "sample" })),
+    reminder: PROGRESS.reminder,
+    plan: PROGRESS.plan,
+  },
+};
+
+export const SAMPLE_REPORT = {
+  scenario: REPORT.scenario,
+  minutes: REPORT.minutes,
+  when: REPORT.when,
+  summary: "",
+  wentWell: REPORT.wentWell,
+  fixes: REPORT.fixes,
+  nextSteps: [],
+  repeats: REPORT.repeats,
+};
+
