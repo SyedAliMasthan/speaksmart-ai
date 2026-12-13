@@ -327,3 +327,6 @@ button.scenario { text-align: left; font-family: inherit; }
 .status { flex: none; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 99px; background: var(--primary-tint); color: var(--primary-deep); }
 .status.learning { background: var(--warn-tint); color: var(--warn); }
 .status.mastered, .status.strong { background: var(--good-tint); color: var(--good); }
+.link.danger { color: var(--wrong); }
+.btn.danger { background: var(--danger); }
+.btn.danger:hover { background: #a82740; }

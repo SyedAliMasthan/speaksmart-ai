@@ -841,7 +841,22 @@ export function Progress() {
 }
 
 export function Profile() {
-  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, setMentionLastCall, voiceSpeed, setVoiceSpeed } = useAppData();
+  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, deleteAccount, setMentionLastCall, voiceSpeed, setVoiceSpeed } = useAppData();
+  const [deleting, setDeleting] = useState("");
+  const [typed, setTyped] = useState("");
+  const removeAccount = async (event) => {
+    event.preventDefault();
+    if (typed.trim() !== "DELETE" || deleting === "busy") return;
+    setDeleting("busy");
+    setError("");
+    try {
+      await deleteAccount();
+      window.location.assign(import.meta.env.BASE_URL);
+    } catch (failure) {
+      setError(failure.message);
+      setDeleting("open");
+    }
+  };
   const yourPace = views.progress.pace?.now ?? null;
   const paceNow = liaPace({ wordsPerMinute: yourPace, level: LEVEL_MAP[setup.level], setting: voiceSpeed });
   const [switching, setSwitching] = useState(false);
@@ -1015,6 +1030,34 @@ export function Profile() {
           <p className="small muted">
             Nothing yet. After each finished call, Lia keeps a short note so the next call can pick up where you left off.
           </p>
+        )}
+        {live && (
+          <>
+            <h2 className="h2">Delete my account</h2>
+            {deleting === "" ? (
+              <div className="list">
+                <div>
+                  <span className="item-sub" style={{ marginTop: 0 }}>
+                    Removes your account and everything stored for it: your calls, reports, progress and what Lia remembers. This cannot be undone.
+                  </span>
+                  <button type="button" className="link danger" onClick={() => setDeleting("open")}>Delete my account</button>
+                </div>
+              </div>
+            ) : (
+              <form className="stack form card" onSubmit={removeAccount}>
+                <label>
+                  Type DELETE to confirm
+                  <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" maxLength={10} />
+                </label>
+                <button type="submit" className="btn danger" disabled={typed.trim() !== "DELETE" || deleting === "busy"}>
+                  {deleting === "busy" ? "Deleting" : "Delete everything for good"}
+                </button>
+                <button type="button" className="link center" onClick={() => { setDeleting(""); setTyped(""); }} disabled={deleting === "busy"}>
+                  Keep my account
+                </button>
+              </form>
+            )}
+          </>
         )}
         {error && <p role="alert" className="notice bad">{error}</p>}
       </main>

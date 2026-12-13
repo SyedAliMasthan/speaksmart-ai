@@ -460,6 +460,13 @@ export function createCoachService(config, fetchImpl) {
       await saveMemory(token, user, { ...safeMemory(current), said: current.said === true, quiet: !body.mentionLastCall });
       return { mentionLastCall: body.mentionLastCall };
     }
+    if (path === "/api/coach/delete-account") {
+      // Irreversible, so the learner must have typed the word. The database
+      // function deletes only the account the request is signed in as.
+      if (body.confirm !== "DELETE") throw new HttpError(400, "Type DELETE to confirm.");
+      await db(token, "rpc/delete_my_account", { method: "POST", body: {} });
+      return { deleted: true };
+    }
     if (path === "/api/coach/forget") {
       await db(token, `coach_memory?user_id=eq.${user.id}`, {
         method: "DELETE",
@@ -711,7 +718,7 @@ ${
   };
 }
 export const COACH_ROUTES = new Set(
-  ["profile", "overview", "start", "session", "turn", "complete", "forget", "memory-settings"].map(
+  ["profile", "overview", "start", "session", "turn", "complete", "forget", "memory-settings", "delete-account"].map(
     (p) => `/api/coach/${p}`,
   ),
 );

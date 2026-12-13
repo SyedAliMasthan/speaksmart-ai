@@ -12,7 +12,7 @@ before(async () => {
     CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}');
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     GRANT USAGE ON SCHEMA auth TO anon, authenticated;`);
-  for (const path of ['000_schema.sql','001_rls_policies.sql','002_security_patch.sql','003_coach_rebuild.sql','004_coach_memory.sql']) await db.exec(await readFile(`supabase/migrations/${path}`, 'utf8'));
+  for (const path of ['000_schema.sql','001_rls_policies.sql','002_security_patch.sql','003_coach_rebuild.sql','004_coach_memory.sql','005_account_deletion.sql']) await db.exec(await readFile(`supabase/migrations/${path}`, 'utf8'));
   await db.query('INSERT INTO auth.users(id,email) VALUES ($1,$2),($3,$4)', [first,'one@example.test',other,'two@example.test']);
 });
 after(() => db.close());
@@ -70,4 +70,27 @@ test('coach data participates in owner export and deletion', async () => {
   assert.equal((await db.query('SELECT * FROM public.coach_sessions')).rows.length,0);
   await db.exec('RESET ROLE');
   assert.equal((await db.query('SELECT * FROM public.coach_memory')).rows.length,0);
+});
+
+test('a learner can delete their own account, and only their own', async () => {
+  const mine = '55555555-5555-4555-8555-555555555555', theirs = '66666666-6666-4666-8666-666666666666';
+  await db.exec('RESET ROLE');
+  await db.query('INSERT INTO auth.users(id,email) VALUES ($1,$2),($3,$4)', [mine, 'mine@example.test', theirs, 'theirs@example.test']);
+  for (const id of [mine, theirs]) {
+    await db.query("INSERT INTO public.coach_profiles(user_id,native_language,level,goal,daily_minutes) VALUES ($1,'Tamil','Building confidence','Career & interviews',10)", [id]);
+    await db.query("INSERT INTO public.coach_memory(user_id,memory) VALUES ($1,'{\"about\":[\"x\"]}')", [id]);
+    await db.query("INSERT INTO public.coach_sessions(id,user_id,scenario_id,profile) VALUES (gen_random_uuid(),$1,'daily','{}')", [id]);
+  }
+  await caller('anon');
+  await denied(() => db.query('SELECT public.delete_my_account()'));
+  await caller('authenticated');
+  await denied(() => db.query('SELECT public.delete_my_account()'));
+  await caller('authenticated', mine);
+  assert.equal((await db.query('SELECT public.delete_my_account() AS ok')).rows[0].ok, true);
+  await db.exec('RESET ROLE');
+  const count = async (table, id) => (await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${table === 'auth.users' ? 'id' : 'user_id'}=$1`, [id])).rows[0].n;
+  for (const table of ['auth.users', 'public.coach_profiles', 'public.coach_memory', 'public.coach_sessions']) {
+    assert.equal(await count(table, mine), 0, `${table} cleared`);
+    assert.equal(await count(table, theirs), 1, `${table} untouched for another learner`);
+  }
 });

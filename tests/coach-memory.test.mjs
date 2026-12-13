@@ -221,3 +221,19 @@ test("topics the learner asked to avoid are remembered and kept out of the call"
   assert.deepEqual(end.state.stored.avoid, ["earlier conversations"]);
   assert.ok(end.calls.find((call) => call.url.includes("api.groq.com")).body.messages[0].content.includes("asked the coach not to talk about"));
 });
+
+test("deleting the account needs the typed word and acts only on the signed-in learner", async () => {
+  const calls = [];
+  const handle = createCoachService(config, async (url, options = {}) => {
+    calls.push({ url, headers: options.headers, body: options.body });
+    return Response.json(true);
+  });
+  const context = { token: "user-token", user };
+  for (const confirm of [undefined, "", "delete", "yes"]) await assert.rejects(() => handle("/api/coach/delete-account", { confirm }, context), { status: 400 });
+  assert.equal(calls.length, 0, "nothing reaches the database without the word");
+  assert.deepEqual(await handle("/api/coach/delete-account", { confirm: "DELETE", userId: "someone-else" }, context), { deleted: true });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith("/rest/v1/rpc/delete_my_account"));
+  assert.equal(calls[0].headers.Authorization, "Bearer user-token");
+  assert.equal(calls[0].body, "{}", "no account id is ever sent");
+});

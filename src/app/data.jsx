@@ -114,6 +114,20 @@ export function AppDataProvider({ children }) {
       await coach("memory-settings", { mentionLastCall: on });
       await refresh();
     };
+    // Deletes the account and everything stored for it, then signs this device out.
+    const deleteAccount = async () => {
+      await coach("delete-account", { confirm: "DELETE" });
+      try {
+        for (const key of Object.keys(localStorage)) if (key.startsWith("speaksmart.")) localStorage.removeItem(key);
+      } catch {
+        // Nothing stored, or storage unavailable.
+      }
+      try {
+        await signOut();
+      } catch {
+        // The sign-in no longer exists on the server; the device copy goes on reload.
+      }
+    };
     const profile = LIVE ? overview?.profile || null : sampleSetup.done ? sampleSetup : null;
     return {
       live: LIVE,
@@ -132,6 +146,7 @@ export function AppDataProvider({ children }) {
       // What Lia has noted about this learner, or null when she remembers nothing.
       memory: LIVE ? overview?.memory || null : sampleMemory,
       forgetMemory,
+      deleteAccount,
       setMentionLastCall,
       voiceSpeed,
       setVoiceSpeed: (value) => {
