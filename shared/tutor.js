@@ -109,6 +109,12 @@ export function focusFor(level, now = Date.now()) {
   return { id: item.id, title: item.title, aim: item.aim, ask: item.ask, example: EXAMPLES[item.id] || "" };
 }
 
+// The same shape for a topic chosen by its id (the plan picks by need).
+export function focusOf(id) {
+  const item = SYLLABUS.find((entry) => entry.id === id);
+  return item ? { id: item.id, title: item.title, aim: item.aim, ask: item.ask, example: EXAMPLES[item.id] || "" } : null;
+}
+
 // The mistakes the checker is shown: the ones tied to today's focus first, then
 // the rest, so the most likely ones for this call are at the top.
 export function mistakesFor(focusId) {

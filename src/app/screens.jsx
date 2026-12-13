@@ -125,13 +125,13 @@ export function useStartCall() {
   const navigate = useNavigate();
   const [starting, setStarting] = useState("");
   const [error, setError] = useState("");
-  const start = async (scenarioId, mode = "") => {
+  const start = async (scenarioId, mode = "", style = "") => {
     unlockAudio(); // the tap that starts a call also allows sound for the call
     if (starting) return;
     setStarting(mode || scenarioId);
     setError("");
     try {
-      navigate(`/call/${await startCall(scenarioId, mode)}`);
+      navigate(`/call/${await startCall(scenarioId, mode, style)}`);
     } catch (failure) {
       setError(failure.message);
       setStarting("");
@@ -140,15 +140,52 @@ export function useStartCall() {
   return { start, starting, error };
 }
 
+// How the learner wants today's call to go. Asked before every call, because
+// the right call for a tired evening is not the right call for a good morning.
+const STYLES = [
+  ["talk", "Just talk", "A relaxed chat about anything. Lia does not stop you; the fixes wait for your report."],
+  ["lesson", "Today's lesson", "Today's topic, with hints and corrections as you go."],
+  ["push", "Push me", "Harder questions and longer answers."],
+];
+
+// A one-line form to tell Lia your name.
+function NameCard() {
+  const { saveAbout } = useAppData();
+  const [name, setName] = useState("");
+  const [state, setState] = useState("");
+  const save = async (event) => {
+    event.preventDefault();
+    if (!name.trim() || state === "busy") return;
+    setState("busy");
+    try {
+      await saveAbout({ name: name.trim() });
+    } catch (failure) {
+      setState(failure.message);
+    }
+  };
+  return (
+    <form className="card stack form" style={{ gap: 10 }} onSubmit={save}>
+      <label>
+        What should Lia call you?
+        <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="given-name" maxLength={24} placeholder="Your first name" />
+      </label>
+      <button type="submit" className="btn ghost" disabled={!name.trim() || state === "busy"}>{state === "busy" ? "Saving" : "Save"}</button>
+      {state && state !== "busy" && <p role="alert" className="notice bad">{state}</p>}
+    </form>
+  );
+}
+
 export function Today() {
-  const { views } = useAppData();
+  const { views, live } = useAppData();
   const { today } = views;
   const { start, starting, error } = useStartCall();
+  const [style, setStyle] = useState("lesson");
+  const lesson = style !== "talk";
   return (
     <>
       <main className="screen">
         <div className="row between">
-          <h1 className="h1">{today.heading}</h1>
+          <h1 className="h1">{today.heading}{today.name ? `, ${today.name}` : ""}</h1>
           <span className="wrap" style={{ justifyContent: "flex-end" }}>
             <span className="pill">{today.streakDays ? `${today.streakDays}-day streak` : "Start your streak today"}</span>
             {today.points > 0 && <span className="pill word">{today.points} points</span>}
@@ -161,7 +198,16 @@ export function Today() {
           <p style={{ fontSize: 14, lineHeight: 1.5, color: "#e4e5fc" }}>
             About {today.scenario.minutes} minutes. Lia asks, you answer by voice, and you get a report at the end.
           </p>
-          {today.focus && (
+          <div className="stack" style={{ gap: 8 }} role="group" aria-label="How are you today?">
+            <span className="focus-label" style={{ color: "#d9dafb" }}>How are you today?</span>
+            <div className="choices c3">
+              {STYLES.map(([id, label]) => (
+                <button key={id} type="button" className="choice" aria-pressed={style === id} onClick={() => setStyle(id)}>{label}</button>
+              ))}
+            </div>
+            <span style={{ fontSize: 13, lineHeight: 1.45, color: "#e4e5fc" }}>{STYLES.find(([id]) => id === style)[2]}</span>
+          </div>
+          {today.focus && lesson && (
             <div className="focus-note">
               <span className="focus-label">Today's focus</span>
               <span className="focus-title">{today.focus.title}</span>
@@ -169,22 +215,48 @@ export function Today() {
               {today.review && <span className="focus-aim">Lia starts with a quick review: {today.review.name}.</span>}
             </div>
           )}
-          {today.warmup?.suggested ? (
+          {today.warmup?.suggested && lesson ? (
             <>
-              <Link className="btn light" to="/warmup">Warm up, then call</Link>
-              <button type="button" className="link on-night light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
+              <Link className="btn light" to="/warmup" state={{ style }}>Warm up, then call</Link>
+              <button type="button" className="link on-night light" onClick={() => start(today.scenario.id, "", style)} disabled={!!starting}>
                 {starting ? "Starting" : "Skip the warm-up"}
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="btn light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
-                {starting ? "Starting" : "Start call"}
+              <button type="button" className="btn light" onClick={() => start(today.scenario.id, "", style)} disabled={!!starting}>
+                {starting ? "Starting" : lesson ? "Start call" : "Start talking"}
               </button>
-              {today.warmup && <Link className="link on-night light" to="/warmup">Warm up first: see today's pattern and say it</Link>}
+              {today.warmup && lesson && <Link className="link on-night light" to="/warmup" state={{ style }}>Warm up first: see today's pattern and say it</Link>}
             </>
           )}
         </section>
+        {live && !today.name && <NameCard />}
+        {today.plan?.length > 0 && (
+          <section className="card" aria-label="Your plan">
+            <div className="eyebrow">Your plan{today.goal ? ` · ${today.goal.days === 0 ? "your goal date is today" : `${today.goal.days} day${today.goal.days === 1 ? "" : "s"} to your goal date`}` : ""}</div>
+            <div className="card-title">Next for you</div>
+            <div className="stack" style={{ gap: 10 }}>
+              {today.plan.map((topic, i) => (
+                <div key={topic.id}>
+                  <span className="item-title">{i + 1}. {topic.title}</span>
+                  <span className="item-sub">{topic.reason}</span>
+                </div>
+              ))}
+            </div>
+            <p className="small muted">Chosen from your own calls: what you slip on comes first.</p>
+          </section>
+        )}
+        {today.retell && (
+          <section className="card">
+            <div className="eyebrow">Tell it again · about 5 minutes</div>
+            <div className="card-title">Tell the same story, better</div>
+            <p className="small muted">{today.retell.line} Telling it a second time is one of the quickest ways to sound more fluent.</p>
+            <button type="button" className="link" onClick={() => start(today.scenario.id, "retell")} disabled={!!starting}>
+              {starting === "retell" ? "Starting" : "Tell it again"}
+            </button>
+          </section>
+        )}
         {today.path && (
           <section className="card" aria-label="Your path">
             <div className="eyebrow">Your path · {today.path.level}</div>
@@ -426,7 +498,7 @@ function LiveCall({ sessionId }) {
 
   return (
     <CallFrame
-      title={session?.profile?.mode === "level" ? "Level check" : session?.profile?.focus?.title ? `Focus: ${session.profile.focus.title}` : "Call with Lia"}
+      title={session?.profile?.mode === "level" ? "Level check" : session?.profile?.mode === "retell" ? "Tell it again" : session?.profile?.style === "talk" ? "Just talking with Lia" : session?.profile?.focus?.title ? `Focus: ${session.profile.focus.title}` : "Call with Lia"}
       seconds={call.seconds}
       status={state === "ready" && call.idle ? "Tap Speak when you are ready" : CALL_STATUS[state] || "Your turn"}
       live={recording || state === "speaking"}
@@ -662,6 +734,21 @@ export function Report() {
             <section key={item.english} className="card" style={{ padding: 16 }}>
               {item.native && <div className="small muted" lang={item.language || undefined}>{item.native}</div>}
               <div className="right">{item.english}</div>
+            </section>
+          ))}
+        </>
+      )}
+      {view.style === "talk" && view.fixes.length > 0 && (
+        <p className="small muted">This was a just-talk call, so Lia kept these for now instead of stopping you.</p>
+      )}
+      {view.words?.length > 0 && (
+        <>
+          <h2 className="h2" style={{ fontSize: 18 }}>Words to try next time</h2>
+          {view.words.map((item) => (
+            <section key={item.word} className="card" style={{ padding: 16, gap: 6 }}>
+              <div style={{ fontSize: 17, fontWeight: 800 }}>{item.word}</div>
+              <div className="small muted">{item.meaning}</div>
+              {item.example && <div style={{ fontSize: 15 }}>{item.example}</div>}
             </section>
           ))}
         </>
@@ -947,7 +1034,20 @@ export function Progress() {
 }
 
 export function Profile() {
-  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, deleteAccount, setMentionLastCall, voiceSpeed, setVoiceSpeed } = useAppData();
+  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, deleteAccount, setMentionLastCall, voiceSpeed, setVoiceSpeed, you, saveAbout } = useAppData();
+  const [aboutName, setAboutName] = useState(you.name);
+  const [aboutDate, setAboutDate] = useState(you.goalDate);
+  const [aboutState, setAboutState] = useState("");
+  const saveYou = async (event) => {
+    event.preventDefault();
+    setAboutState("busy");
+    try {
+      await saveAbout({ name: aboutName.trim(), goalDate: aboutDate || "" });
+      setAboutState("saved");
+    } catch (failure) {
+      setAboutState(failure.message);
+    }
+  };
   const [deleting, setDeleting] = useState("");
   const [typed, setTyped] = useState("");
   const removeAccount = async (event) => {
@@ -1017,6 +1117,23 @@ export function Profile() {
     <>
       <main className="screen">
         <h1 className="h1">Profile</h1>
+        {live && (
+          <>
+            <h2 className="h2">About you</h2>
+            <form className="card stack form" style={{ gap: 12 }} onSubmit={saveYou}>
+              <label>
+                Your name (Lia will use it)
+                <input value={aboutName} onChange={(event) => { setAboutName(event.target.value); setAboutState(""); }} autoComplete="given-name" maxLength={24} />
+              </label>
+              <label>
+                A date you are working towards (interview, exam, trip)
+                <input type="date" value={aboutDate} onChange={(event) => { setAboutDate(event.target.value); setAboutState(""); }} />
+              </label>
+              <button type="submit" className="btn ghost" disabled={aboutState === "busy"}>{aboutState === "busy" ? "Saving" : aboutState === "saved" ? "Saved" : "Save"}</button>
+              {aboutState && !["busy", "saved"].includes(aboutState) && <p role="alert" className="notice bad">{aboutState}</p>}
+            </form>
+          </>
+        )}
         <h2 className="h2">Your setup</h2>
         <div className="list">
           {user?.email && (

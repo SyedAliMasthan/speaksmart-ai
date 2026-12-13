@@ -314,3 +314,37 @@ export function saidIt(heard, target) {
   const got = new Set(words(heard));
   return want.filter((word) => got.has(word)).length / want.length >= 0.75;
 }
+
+// The learner's plan: the topics of their level, ordered by what they need now
+// rather than by the calendar. Topics whose patterns they are getting wrong
+// come first, then topics they have not met, then ones that are improving, and
+// last the ones they already have. A topic practised today steps back so the
+// next call of the day brings something else.
+export function planFor(level, map = {}, day = dayOf(Date.now())) {
+  const rank = { needs: 0, new: 1, improving: 2, strong: 3 };
+  return SYLLABUS.filter((item) => item.level === level)
+    .map((item, order) => {
+      const met = item.watch.map((id) => map[id]).filter(Boolean);
+      const weak = met.filter((entry) => entry.status === "learning").sort((a, b) => b.wrong - a.wrong);
+      const kind = weak.length ? "needs" : !met.length ? "new" : met.some((entry) => entry.status === "improving") ? "improving" : "strong";
+      const reason =
+        kind === "needs" ? `You slipped on this recently: ${weak[0].name.toLowerCase()}.`
+        : kind === "new" ? "New for you."
+        : kind === "improving" ? "Getting better. One more round."
+        : "You are strong here. A quick refresh.";
+      return { id: item.id, title: item.title, kind, reason, order, doneToday: met.some((entry) => entry.last === day), weight: weak.reduce((sum, entry) => sum + entry.wrong, 0) };
+    })
+    .sort((a, b) => Number(a.doneToday) - Number(b.doneToday) || rank[a.kind] - rank[b.kind] || b.weight - a.weight || a.order - b.order)
+    .map(({ id, title, kind, reason }) => ({ id, title, kind, reason }));
+}
+
+// Days from today until a date the learner is working towards (an interview,
+// an exam, a trip); null when there is none or it has passed.
+export function daysUntil(date, day = dayOf(Date.now())) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return null;
+  const left = dayNumber(date) - dayNumber(day);
+  return left >= 0 && left <= 366 ? left : null;
+}
+
+// How a call is run, chosen by the learner before it starts.
+export const CALL_STYLES = ["talk", "lesson", "push"];

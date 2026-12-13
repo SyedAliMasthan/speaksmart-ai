@@ -2,7 +2,7 @@
 // content). No React and no network here, so it can be unit tested.
 import { LEVELS, GOALS, SCENARIOS, scenarioById, recommendedScenario } from "../../shared/coach.js";
 import { DEFAULT_SETUP, SETUP_OPTIONS, TODAY, REPORT, PRACTICE, PROGRESS } from "./sample.js";
-import { daysBetween, dueReviews, historyFrom, lastLevelCheck, learningPath, mastery, paceTrend, patternList, pointsFrom, today as todayKey, warmupCards, weeklyNote } from "../../shared/learning.js";
+import { daysBetween, dueReviews, historyFrom, lastLevelCheck, daysUntil, learningPath, mastery, paceTrend, patternList, planFor, pointsFrom, today as todayKey, warmupCards, weeklyNote } from "../../shared/learning.js";
 
 export const LEVEL_MAP = Object.fromEntries(SETUP_OPTIONS.level.map((label, i) => [label, LEVELS[i]]));
 export const GOAL_MAP = Object.fromEntries(SETUP_OPTIONS.goal.map((label, i) => [label, GOALS[i]]));
@@ -90,6 +90,8 @@ export function liveViews(overview) {
     : null;
   const points = pointsFrom(history);
   const cards = warmupCards(overview.focus?.id);
+  const goalDays = daysUntil(overview.you?.goalDate);
+  const words = [...new Map(completed.slice(0, 5).flatMap((session) => session.report?.words || []).filter((item) => item?.word).map((item) => [item.word.toLowerCase(), item.word])).values()].slice(0, 8);
 
   return {
     capabilities: overview.capabilities,
@@ -108,6 +110,12 @@ export function liveViews(overview) {
       warmupCount: Math.min(recentFixes.length, 3),
       points,
       path,
+      name: overview.you?.name || "",
+      // The next three topics, chosen by what the learner needs, and why.
+      plan: profile?.level ? planFor(profile.level, map).slice(0, 3) : [],
+      goal: goalDays !== null ? { days: goalDays } : null,
+      // "Tell it again": the last call's story, told again and better.
+      retell: overview.memory?.last_call ? { line: overview.memory.last_call } : null,
       // See the pattern and say it before the call. Suggested for the first
       // level, where starting cold is hardest; offered to everyone.
       warmup: cards.length ? { cards, suggested: profile?.level === LEVELS[0] } : null,
@@ -122,7 +130,7 @@ export function liveViews(overview) {
         title: CATEGORY[category] || "Other",
         note: `${plural(count, "correction")} in your recent calls`,
       })),
-      words: null,
+      words: words.length ? words : null,
       scenarios: SCENARIOS.map((item) => ({ id: item.id, title: item.title })),
       canListen: !!overview.capabilities?.voice,
     },
@@ -164,6 +172,8 @@ export function reportView(session) {
     nextSteps: report.next_steps || [],
     repeats: report.repeats?.length ? report.repeats : null,
     selfCorrected: report.self_corrected || 0,
+    words: (report.words || []).filter((item) => item?.word && item.meaning),
+    style: session.profile?.style || "",
     translated: (report.translated || []).filter((item) => item.english),
     speaking: report.speaking || null,
     levelCheck: report.level_check ? { level: levelLabel(report.level_check.level), reason: report.level_check.reason || "" } : null,
@@ -185,6 +195,14 @@ export const SAMPLE_VIEWS = {
     warmupCount: TODAY.warmupCount,
     points: 140,
     path: SAMPLE_PATH,
+    name: "",
+    plan: [
+      { id: "bc-experience", title: "Your experience so far", kind: "needs", reason: "You slipped on this recently: since and for with have been." },
+      { id: "bc-story", title: "Telling a story in order", kind: "new", reason: "New for you." },
+      { id: "bc-opinions", title: "Giving an opinion with a reason", kind: "improving", reason: "Getting better. One more round." },
+    ],
+    goal: { days: 18 },
+    retell: { line: "Last time you told me about fixing a server problem at work." },
     warmup: { cards: warmupCards("bc-experience"), suggested: false },
     lastReport: { id: "sample", label: "Yesterday's report", text: TODAY.lastReport },
     allowance: { left: TODAY.freeMinutesLeft, perDay: TODAY.freeMinutesPerDay },
@@ -225,6 +243,8 @@ export const SAMPLE_REPORT = {
   nextSteps: [],
   repeats: REPORT.repeats,
   selfCorrected: 1,
+  words: [{ word: "look into", meaning: "to check or investigate something", example: "I will look into the server problem today." }],
+  style: "",
   translated: [{ english: "I reached the office late yesterday.", native: "मैं कल दफ़्तर देर से पहुँचा", language: "hi-IN" }],
   speaking: { answers: 6, words: 142, words_per_minute: 108, longest_pause_seconds: 2.4, fillers_per_100_words: 3.5 },
   levelCheck: null,

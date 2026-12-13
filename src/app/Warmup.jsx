@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAppData } from "./data";
 import { useStartCall } from "./screens";
 import { request } from "../coach/api";
@@ -15,6 +15,8 @@ const BUSY = { speaking: "Lia is saying it", starting: "Getting the microphone r
 export default function Warmup() {
   const { views } = useAppData();
   const navigate = useNavigate();
+  // The call style chosen on Today travels with the learner through the warm-up.
+  const style = useLocation().state?.style || "";
   const { start, starting, error } = useStartCall();
   const cards = views.today.warmup?.cards || [];
   const canSpeak = !!views.capabilities?.voice;
@@ -45,7 +47,7 @@ export default function Warmup() {
   const card = cards[index];
   const last = index === cards.length - 1;
   const busy = state !== "idle";
-  const beginCall = () => start(views.today.scenario.id);
+  const beginCall = () => start(views.today.scenario.id, "", style);
 
   async function hear() {
     if (busy) return;

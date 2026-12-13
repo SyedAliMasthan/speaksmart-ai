@@ -91,11 +91,18 @@ export function AppDataProvider({ children }) {
       setRedo(false);
     };
     // mode "level" starts a level check instead of an ordinary call.
-    const startCall = async (scenarioId, mode = "") => {
+    // style: "talk" (a relaxed chat), "lesson" (the default) or "push" (harder).
+    const startCall = async (scenarioId, mode = "", style = "") => {
       if (!LIVE) return "sample";
       const sessionId = crypto.randomUUID();
-      await coach("start", { sessionId, scenarioId, ...(mode ? { mode } : {}) });
+      await coach("start", { sessionId, scenarioId, ...(mode ? { mode } : {}), ...(style && style !== "lesson" ? { style } : {}) });
       return sessionId;
+    };
+    // The learner's name and the date they are working towards. Pass only what changes.
+    const saveAbout = async (about) => {
+      if (!LIVE) return;
+      await coach("memory-settings", about);
+      await refresh();
     };
     const forgetMemory = async () => {
       if (!LIVE) {
@@ -143,6 +150,8 @@ export function AppDataProvider({ children }) {
       redoSetup: () => (LIVE ? setRedo(true) : setSampleSetup((current) => ({ ...current, done: false }))),
       saveSetup,
       startCall,
+      saveAbout,
+      you: LIVE ? overview?.you || { name: "", goalDate: "" } : { name: "", goalDate: "" },
       // What Lia has noted about this learner, or null when she remembers nothing.
       memory: LIVE ? overview?.memory || null : sampleMemory,
       forgetMemory,
