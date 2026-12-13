@@ -1,0 +1,9 @@
+{
+  "appId": "in.speaksmarts.app",
+  "appName": "SpeakSmart",
+  "webDir": "dist",
+  "server": {
+    "url": "https://speaksmarts.in/preview/",
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SpeakSmart</string>
+    <string name="title_activity_main">SpeakSmart</string>
+    <string name="package_name">in.speaksmarts.app</string>
+    <string name="custom_url_scheme">in.speaksmarts.app</string>
+</resources>
