@@ -180,6 +180,42 @@ export function speakingMeasures(transcript, speech) {
   };
 }
 
+// A sentence said again after a hint is the one moment the app knows the learner
+// is repeating something on purpose, so that is what gets a pronunciation score.
+export function awaitingRepeat(transcript) {
+  const last = [...(Array.isArray(transcript) ? transcript : [])].reverse().find((turn) => turn?.role === "user");
+  return last?.correction?.stage === "hint";
+}
+
+// Pronunciation of repeated sentences in one call: score out of 10 and the
+// words that were unclear. The phone passes the scores along, so each one is
+// tied to a saved answer that really was a repeat, and a "weak" word must be a
+// word of that answer.
+export function repeatScores(transcript, speech, limit = 5) {
+  const scored = new Map();
+  for (const item of Array.isArray(speech) ? speech.slice(0, 40) : []) {
+    const score = Number(item?.pron?.score);
+    if (typeof item?.turnId !== "string" || !Number.isFinite(score) || score < 0 || score > 100) continue;
+    scored.set(item.turnId, { score, weak: Array.isArray(item.pron.weak) ? item.pron.weak.slice(0, 4) : [] });
+  }
+  const repeats = [];
+  let previous = null;
+  for (const turn of Array.isArray(transcript) ? transcript : []) {
+    if (turn?.role !== "user") continue;
+    const wasRepeat = previous?.correction?.stage === "hint";
+    previous = turn;
+    if (!wasRepeat || !scored.has(turn.turn_id)) continue;
+    const { score, weak } = scored.get(turn.turn_id);
+    const said = new Set((String(turn.content).toLowerCase().match(/[a-z'’-]+/g) || []));
+    repeats.push({
+      sentence: String(turn.content).slice(0, 300),
+      score: Math.round(score / 10),
+      words: [...new Set(weak.filter((word) => typeof word === "string" && said.has(word)))],
+    });
+  }
+  return repeats.slice(-limit);
+}
+
 // Pace over the learner's recent calls, oldest first, for the Progress screen.
 export function paceTrend(history, limit = 8) {
   return history

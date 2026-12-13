@@ -123,6 +123,59 @@ export async function record({ signal, onLevel = () => {} } = {}) {
     throw error;
   }
 }
+// Pronunciation scoring needs plain uncompressed sound (16 kHz, one channel),
+// which no phone records directly, so the recording is converted here.
+// Returns null when the browser cannot do it; scoring is then skipped.
+export function pcmToWav(samples, rate = 16000) {
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const write = (offset, value) => [...value].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)));
+  write(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i += 1) {
+    const value = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, value < 0 ? value * 0x8000 : value * 0x7fff, true);
+  }
+  return new Blob([view.buffer], { type: "audio/wav" });
+}
+export async function toWav(blob, rate = 16000) {
+  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  if (!Offline) return null;
+  try {
+    const data = await blob.arrayBuffer();
+    // Older iPhones only take callbacks here; newer browsers return a promise.
+    const decode = (context) =>
+      new Promise((resolve, reject) => {
+        const result = context.decodeAudioData(data.slice(0), resolve, reject);
+        if (result?.then) result.then(resolve, reject);
+      });
+    let sound = await decode(new Offline(1, rate, rate));
+    if (sound.sampleRate !== rate) {
+      const context = new Offline(1, Math.ceil(sound.duration * rate), rate);
+      const source = context.createBufferSource();
+      source.buffer = sound;
+      source.connect(context.destination);
+      source.start();
+      sound = await context.startRendering();
+    }
+    const samples = sound.getChannelData(0);
+    // Under half a second is not a sentence; over 29 s is more than can be scored.
+    if (samples.length < rate / 2 || samples.length > rate * 29) return null;
+    return pcmToWav(samples, rate);
+  } catch {
+    return null;
+  }
+}
 export function toBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

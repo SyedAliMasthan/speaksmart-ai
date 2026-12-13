@@ -3,6 +3,7 @@ import { createCoachService, COACH_ROUTES } from './coach/service.mjs';
 import { HttpError, authenticate, consumeQuota, bearerToken, readJson, boundedJson, createLimiter, securityHeaders } from './security.mjs';
 import { LESSONS } from '../shared/lessons.js';
 import { mostlyNativeScript } from '../shared/learning.js';
+import { pronunciationRequest, safePronunciation } from './pronounce.mjs';
 
 const LANGUAGES = new Set(['en-IN', 'ta-IN', 'hi-IN', 'te-IN', 'ml-IN', 'kn-IN', 'bn-IN']);
 const AUDIO_TYPES = new Set(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/mpeg']);
@@ -58,7 +59,7 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
     };
     try {
       if (req.url === '/api/health' && req.method === 'GET') return reply(200, { status: 'ok' });
-      if (!COACH_ROUTES.has(req.url) && !['/api/chat', '/api/voice/transcribe', '/api/voice/speak'].includes(req.url)) throw new HttpError(404, 'Not found.');
+      if (!COACH_ROUTES.has(req.url) && !['/api/chat', '/api/voice/transcribe', '/api/voice/speak', '/api/voice/pronounce'].includes(req.url)) throw new HttpError(404, 'Not found.');
       if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed.');
       if ((req.headers.origin && req.headers.origin !== config.origin) || req.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Request origin is not allowed.');
       // Never trust caller-supplied X-Forwarded-For. Nginx also applies per-IP limits.
@@ -67,8 +68,18 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
       const user = await authenticate(token, config, fetchImpl);
       if ((active.get(user.id) || 0) >= 2 || active.size >= 1000) throw new HttpError(429, 'Please wait for your current request to finish.');
       userId = user.id; active.set(userId, (active.get(userId) || 0) + 1);
-      const body = await readJson(req, req.url === '/api/voice/transcribe' ? 5800000 : 65536);
+      const body = await readJson(req, ['/api/voice/transcribe', '/api/voice/pronounce'].includes(req.url) ? 5800000 : 65536);
       if (COACH_ROUTES.has(req.url)) return reply(200, await coach(req.url, body, { token, user }));
+      if (req.url === '/api/voice/pronounce') {
+        // How clearly a sentence was said. The words come from what the learner
+        // was just heard to say; nothing is stored here.
+        if (!config.azureKey || !config.azureRegion) throw new HttpError(503, 'Pronunciation scoring is not available.');
+        const scoring = pronunciationRequest(config, body);
+        await consumeQuota(token, config, fetchImpl);
+        const result = safePronunciation(await upstream(scoring.url, scoring.options));
+        if (!result) throw new HttpError(502, 'That recording could not be scored.');
+        return reply(200, result);
+      }
       let providerUrl, options, hear;
       if (req.url === '/api/chat') {
         const messages = validateChat(body);

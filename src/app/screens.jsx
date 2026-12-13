@@ -319,6 +319,7 @@ function LiveCall({ sessionId }) {
   // Lia's speed for each reply: from how fast the learner has spoken in this
   // call so far, else in their recent calls, else from their level.
   const call = useConversation(sessionId, {
+    score: !!views?.capabilities?.pronunciation,
     pace: (transcript, speech) =>
       liaPace({
         wordsPerMinute: speakingMeasures(transcript, speech)?.words_per_minute ?? views?.progress.pace?.now ?? null,
@@ -413,6 +414,17 @@ function LiveCall({ sessionId }) {
         <div className="bubble fix">
           <span className="who">You fixed it yourself</span>
           <span style={{ fontWeight: 700 }}>{lastYou.content}</span>
+        </div>
+      )}
+      {lastYou && call.scores[lastYou.turn_id] && (
+        <div className="bubble fix">
+          <span className="who">How it sounded</span>
+          <span style={{ fontWeight: 700 }}>{Math.round(call.scores[lastYou.turn_id].score / 10)} out of 10</span>
+          <span className="small">
+            {call.scores[lastYou.turn_id].weak.length
+              ? `Say these again clearly: ${call.scores[lastYou.turn_id].weak.join(", ")}`
+              : "Every word was clear."}
+          </span>
         </div>
       )}
       {lastYou?.correction?.corrected && !lastYou.correction.silent && (

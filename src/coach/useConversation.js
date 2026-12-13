@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coach, request } from "./api";
-import { playback, record, toBase64 } from "./voice";
+import { playback, record, toBase64, toWav } from "./voice";
+import { awaitingRepeat } from "../../shared/learning.js";
 // options.pace(transcript, speech) may return how fast Lia should speak (see
 // liaPace); it is asked afresh for every reply, so her speed follows the call.
 export default function useConversation(sessionId, options = {}) {
@@ -21,6 +22,30 @@ export default function useConversation(sessionId, options = {}) {
   const secondsRef = useRef(0);
   // Timings of the answers spoken in this call, sent with the final report.
   const speech = useRef([]);
+  // Pronunciation of sentences said again after a hint, by turn. Kept in state
+  // for the screen and in a ref for the final report.
+  const [scores, setScores] = useState({});
+  const scored = useRef(new Map());
+  const scoring = useRef(false);
+  // Runs beside the conversation and never holds it up: if the phone cannot
+  // convert the recording, or the score is slow or fails, the call carries on.
+  async function scoreSaid(blob, text, turnId) {
+    if (scoring.current) return;
+    scoring.current = true;
+    try {
+      const wav = await toWav(blob);
+      if (!wav) return;
+      const result = await request("voice/pronounce", { audio: await toBase64(wav), text });
+      if (typeof result?.score !== "number") return;
+      const pron = { score: result.score, weak: Array.isArray(result.weak) ? result.weak : [] };
+      scored.current.set(turnId, pron);
+      setScores((previous) => ({ ...previous, [turnId]: pron }));
+    } catch {
+      // No score for this sentence.
+    } finally {
+      scoring.current = false;
+    }
+  }
   const update = (value) => {
     current.current = value;
     setSession(value);
@@ -130,7 +155,7 @@ export default function useConversation(sessionId, options = {}) {
       );
       if (controller.signal.aborted) return;
       update(value);
-      if (timing) speech.current.push({ turnId: pendingTurn.current.turnId, ...timing });
+      if (timing || voice) speech.current.push({ turnId: pendingTurn.current.turnId, ...(timing || {}) });
       pendingTurn.current = null;
       setDraft("");
       if (voice) await speakText(value.transcript.at(-1).content, controller);
@@ -176,6 +201,13 @@ export default function useConversation(sessionId, options = {}) {
       if (!text.trim())
         throw new Error("No speech was recognised. Please try again.");
       setDraft(text);
+      // Said again after a hint, in English: score how it sounded. The turn gets
+      // its id here so the score can be matched to the saved answer.
+      if (settings.current.score && !original && awaitingRepeat(current.current.transcript)) {
+        const turnId = crypto.randomUUID();
+        pendingTurn.current = { turnId, text: text.trim(), revision: current.current.revision };
+        scoreSaid(blob, text.trim(), turnId);
+      }
       busy.current = false;
       // An answer in another language has no English pace, so it is not timed.
       if (original) await send(text, true, null, { language, original });
@@ -221,7 +253,7 @@ export default function useConversation(sessionId, options = {}) {
           sessionId,
           revision: current.current.revision,
           durationSeconds: secondsRef.current,
-          speech: speech.current.slice(-40),
+          speech: speech.current.slice(-40).map((item) => (scored.current.has(item.turnId) ? { ...item, pron: scored.current.get(item.turnId) } : item)),
         },
         controller.signal,
       );
@@ -250,6 +282,7 @@ export default function useConversation(sessionId, options = {}) {
     setDraft,
     seconds,
     level,
+    scores,
     send,
     listen,
     repeat,

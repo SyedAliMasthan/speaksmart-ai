@@ -1,7 +1,7 @@
 import { HttpError, boundedJson, consumeQuota } from "../security.mjs";
 import { LANGUAGES, LEVELS, GOALS, scenarioById } from "../../shared/coach.js";
 import { LEVEL_CHECK, LEVEL_CHECK_DONE, SYLLABUS, focusFor, mistakeById, mistakesFor } from "../../shared/tutor.js";
-import { dueReviews, evidenceFromTranscript, historyFrom, mastery, mostlyNativeScript, speakingMeasures } from "../../shared/learning.js";
+import { dueReviews, evidenceFromTranscript, historyFrom, mastery, mostlyNativeScript, repeatScores, speakingMeasures } from "../../shared/learning.js";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const id = (value) => {
   if (!UUID.test(value || ""))
@@ -208,6 +208,7 @@ export function safeReport(raw, session, speech = null) {
     );
   const learner = session.transcript.filter((t) => t.role === "user");
   const speaking = speakingMeasures(session.transcript, speech);
+  const repeats = repeatScores(session.transcript, speech);
   const levelMode = session.profile?.mode === "level";
   return {
     summary: text(raw.summary, 1000),
@@ -229,11 +230,15 @@ export function safeReport(raw, session, speech = null) {
     // review schedule are built from these across calls.
     patterns: evidenceFromTranscript(session.transcript),
     speaking,
+    // Sentences the learner said again after a hint, scored from their voice.
+    ...(repeats.length ? { repeats } : {}),
     ...(levelMode && LEVEL_NAMES.has(raw.level) ? { level_check: { level: raw.level, reason: text(raw.level_reason, 300) } } : {}),
-    pronunciation: null,
+    pronunciation: repeats.length ? Math.round(repeats.reduce((sum, item) => sum + item.score, 0) / repeats.length) : null,
     fluency: null,
     rubric_version: "coach-v4-tutor-1",
-    evidence: speaking
+    evidence: repeats.length
+      ? "AI feedback on the words of your answers, with speaking pace and pauses measured on your device. Pronunciation was scored by an automated service, only on sentences you repeated; treat it as a guide."
+      : speaking
       ? "AI feedback on the words of your answers, with speaking pace and pauses measured on your device. Pronunciation has not been assessed."
       : "Text-based AI feedback. Pronunciation and spoken fluency have not been assessed.",
   };
@@ -463,7 +468,7 @@ export function createCoachService(config, fetchImpl) {
         capabilities: {
           chat: !!config.groqKey,
           voice: !!config.sarvamKey,
-          pronunciation: false,
+          pronunciation: !!(config.azureKey && config.azureRegion),
         },
       };
     }

@@ -149,7 +149,7 @@ export function reportView(session) {
     wentWell: report.strengths || [],
     fixes: (report.corrections || []).map((fix) => ({ wrong: fix.original, right: fix.corrected, rule: fix.explanation })),
     nextSteps: report.next_steps || [],
-    repeats: null,
+    repeats: report.repeats?.length ? report.repeats : null,
     selfCorrected: report.self_corrected || 0,
     translated: (report.translated || []).filter((item) => item.english),
     speaking: report.speaking || null,
