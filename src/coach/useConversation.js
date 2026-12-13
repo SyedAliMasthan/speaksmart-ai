@@ -275,24 +275,44 @@ export default function useConversation(sessionId, options = {}) {
     }
     if (spoke) listenNext(controller);
   }
+  // Ending the call wins over whatever is going on. In a hands-free call Lia is
+  // nearly always listening, thinking or speaking, so waiting for a quiet
+  // moment would mean the call could never be ended.
+  const ending = useRef(false);
   async function complete() {
-    if (busy.current || !current.current) return;
+    if (ending.current || !current.current) return;
+    ending.current = true;
+    cancel();
     busy.current = true;
     setError("");
+    setIdle(false);
     setState("saving");
     const controller = new AbortController();
     active.current = controller;
-    try {
-      const { session: value } = await coach(
+    const finish = (revision) =>
+      coach(
         "complete",
         {
           sessionId,
-          revision: current.current.revision,
+          revision,
           durationSeconds: secondsRef.current,
           speech: speech.current.slice(-40).map((item) => (scored.current.has(item.turnId) ? { ...item, pron: scored.current.get(item.turnId) } : item)),
         },
         controller.signal,
       );
+    try {
+      let value;
+      try {
+        ({ session: value } = await finish(current.current.revision));
+      } catch (e) {
+        if (controller.signal.aborted) throw e;
+        // An answer that was on its way when the call was ended may have been
+        // saved after all; look at the saved call and finish that.
+        const { session: saved } = await coach("session", { sessionId }, controller.signal);
+        if (saved.status === "completed") value = saved;
+        else if (saved.revision !== current.current.revision) ({ session: value } = await finish(saved.revision));
+        else throw e;
+      }
       if (!controller.signal.aborted) {
         update(value);
         setState("completed");
@@ -303,6 +323,7 @@ export default function useConversation(sessionId, options = {}) {
         setState("ready");
       }
     } finally {
+      ending.current = false;
       if (!controller.signal.aborted) busy.current = false;
     }
   }
