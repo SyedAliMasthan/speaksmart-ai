@@ -25,6 +25,18 @@ export function validateProfile(body) {
     daily_minutes: body.daily_minutes,
   };
 }
+// Lia is listened to, not read, so her reply is kept to one short reaction and
+// one question whatever the model wrote: the question is always kept, a single
+// sentence before it is kept only if the two together stay short.
+export function briefReply(reply, limit = 170) {
+  const sentences = reply.match(/[^.!?]+[.!?]+["”’']?|[^.!?]+$/g)?.map((part) => part.trim()).filter(Boolean) || [];
+  if (sentences.length <= 1) return reply.length <= limit + 40 ? reply : `${reply.slice(0, limit).replace(/\s+\S*$/, "")}?`;
+  const questionAt = sentences.findLastIndex((part) => part.endsWith("?"));
+  const question = sentences[questionAt >= 0 ? questionAt : sentences.length - 1];
+  const lead = sentences[0] !== question ? sentences[0] : "";
+  const both = lead ? `${lead} ${question}` : question;
+  return both.length <= limit ? both : question;
+}
 export function safeCoachReply(raw) {
   if (!raw || typeof raw.reply !== "string" || !raw.reply.trim())
     throw new HttpError(
@@ -45,7 +57,7 @@ export function safeCoachReply(raw) {
             : "clarity",
         }
       : null;
-  return { reply: text(raw.reply, 240), correction };
+  return { reply: briefReply(text(raw.reply, 400)), correction };
 }
 const plain = (value) => value.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 const focusById = (id) => {

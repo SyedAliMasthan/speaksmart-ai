@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createCoachService, openingFor, safeGood, safeHint, safeReport, turnOutcome } from "../server/coach/service.mjs";
+import { briefReply, createCoachService, openingFor, safeCoachReply, safeGood, safeHint, safeReport, turnOutcome } from "../server/coach/service.mjs";
 import { LEVEL_CHECK, LEVEL_CHECK_DONE, focusFor, mistakeById } from "../shared/tutor.js";
 import { PROFILE_DEFAULTS, scenarioById } from "../shared/coach.js";
 import { evidenceFromTranscript } from "../shared/learning.js";
@@ -216,4 +216,16 @@ test("a long call is reviewed on its last lines so the review stays small", asyn
   assert.equal(sent.transcript.length, 30);
   assert.ok(sent.transcript.every((line) => line.content.length <= 320));
   assert.equal(sent.transcript.at(-1).content, "question 39");
+});
+
+test("whatever the model writes, Lia says one short reaction and one question", () => {
+  assert.equal(briefReply("Nice. What happened next?"), "Nice. What happened next?");
+  const rambling = "That sounds like a really challenging situation for the whole team. I can imagine the pressure you were under at that time. It is great that you stayed calm and found the cause. Many engineers would have panicked in that moment. What did your manager say afterwards?";
+  assert.equal(briefReply(rambling), "That sounds like a really challenging situation for the whole team. What did your manager say afterwards?");
+  const longLead = `${"This first sentence goes on and on about many different things without stopping ".repeat(3).trim()}. What happened next?`;
+  assert.equal(briefReply(longLead), "What happened next?");
+  assert.equal(briefReply("What did you do? And why did you choose that? How did it end?"), "What did you do? How did it end?");
+  assert.equal(briefReply("Tell me more about your team."), "Tell me more about your team.");
+  assert.ok(briefReply("word ".repeat(200)).length <= 175);
+  assert.ok(safeCoachReply({ reply: rambling }).reply.length <= 170);
 });
