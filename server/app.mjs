@@ -141,7 +141,8 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
       if (userId) { const count = active.get(userId) - 1; if (count) active.set(userId, count); else active.delete(userId); }
     }
   });
-  server.requestTimeout = 15000; server.headersTimeout = 10000; server.keepAliveTimeout = 5000;
+  // A long spoken answer on a slow mobile connection needs more than 15 s to upload.
+  server.requestTimeout = 45000; server.headersTimeout = 10000; server.keepAliveTimeout = 5000;
   server.maxHeadersCount = 40;
   return server;
 }

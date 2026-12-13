@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefReply, createCoachService, openingFor, safeCoachReply, safeGood, safeHint, safeNative, safeReport, turnOutcome } from "../server/coach/service.mjs";
+import { briefReply, createCoachService, englishToSay, openingFor, safeCoachReply, safeGood, safeHint, safeNative, safeReport, turnOutcome } from "../server/coach/service.mjs";
 import { LEVEL_CHECK, LEVEL_CHECK_DONE, focusFor, mistakeById } from "../shared/tutor.js";
 import { PROFILE_DEFAULTS, scenarioById } from "../shared/coach.js";
 import { evidenceFromTranscript, mostlyNativeScript, speakingMeasures } from "../shared/learning.js";
@@ -236,8 +236,10 @@ test("an answer in the learner's own language is answered in English and not tre
   assert.equal(outcome.spoken, "In English: “I went to the office late yesterday.” Nice. What happened next?");
   assert.deepEqual(outcome.stored, { stage: "translated", language: "ta-IN", native: native.original });
   assert.deepEqual(evidenceFromTranscript([{ role: "user", content: "x", correction: outcome.stored }]), { wrong: {}, right: {} });
-  // A long sentence is shown, not read out, so Lia's turn stays short.
-  assert.equal(turnOutcome({ check: null, said: "word ".repeat(40).trim(), reply, native }).spoken, reply);
+  // A long answer is still said in English, in full.
+  const long = "Yesterday I went to the office late because the bus did not come on time, and my manager asked me to stay back and finish the report before I left for the day.";
+  assert.ok(long.length > 140);
+  assert.equal(turnOutcome({ check: null, said: long, reply, native }).spoken, `In English: “${long}” ${reply}`);
   // A review answered in another language stays due.
   assert.deepEqual(turnOutcome({ check: null, said: "I went.", reply, native, review: { pattern: P } }).stored.review, { pattern: P, ok: false });
 
@@ -277,4 +279,39 @@ test("translated answers appear in the report and are left out of the pace", () 
   assert.deepEqual(report.translated, [{ english: "I went to the office late yesterday.", native: "நான் நேற்று", language: "ta-IN" }]);
   assert.deepEqual(report.corrections, []);
   assert.equal(speakingMeasures(session.transcript, speech).answers, 1);
+});
+
+test("a very long answer is spoken up to the last whole sentence that fits", () => {
+  const sentence = "I worked on the payment system for two years and learned a great deal about testing. ";
+  const veryLong = sentence.repeat(8).trim();
+  const spoken = englishToSay(veryLong);
+  assert.ok(spoken.length <= 380 + 30, String(spoken.length));
+  assert.ok(spoken.endsWith("about testing. The rest is on your screen."));
+  assert.equal(englishToSay("Short one."), "Short one.");
+  // One enormous sentence with no full stop is cut at a word, not mid-word.
+  const run = englishToSay("word ".repeat(200).trim());
+  assert.ok(run.endsWith("word. The rest is on your screen."));
+  // Whatever is said must fit the voice service's limit together with Lia's reply.
+  const native = { language: "hi-IN", original: "x" };
+  assert.ok(turnOutcome({ check: null, said: veryLong, reply: "r".repeat(170), native }).spoken.length <= 600);
+});
+
+test("text typed in another language is put into English by the coach and handled the same way", async () => {
+  const calls = [];
+  const session = { id: sessionId, user_id: user.id, scenario_id: "daily", profile: PROFILE_DEFAULTS, transcript: [{ role: "assistant", content: "Hi" }], revision: 0, status: "active", duration_seconds: 0 };
+  const handle = createCoachService(config, async (url, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ url, body });
+    if (url.includes("/coach_sessions?")) return Response.json([session]);
+    if (url.endsWith("/consume_ai_quota")) return Response.json(true);
+    if (url.includes("api.groq.com")) return Response.json({ choices: [{ message: { content: JSON.stringify({ reply: "Good. What happened next?", english: "I went to the office yesterday." }) } }] });
+    if (url.endsWith("/coach_append_turn")) return Response.json([{ ...session, revision: 1, saved: body }]);
+    throw new Error(`Unexpected URL ${url}`);
+  });
+  const typed = "मैं कल दफ़्तर गया था";
+  const { session: after } = await handle("/api/coach/turn", { sessionId, turnId, revision: 0, text: typed }, { token: "t", user });
+  assert.ok(calls.find((c) => c.url.includes("api.groq.com")).body.messages[0].content.includes('"english"'));
+  assert.equal(after.saved.p_text, "I went to the office yesterday.");
+  assert.equal(after.saved.p_reply, "In English: “I went to the office yesterday.” Good. What happened next?");
+  assert.deepEqual(after.saved.p_correction, { stage: "translated", language: "", native: typed });
 });

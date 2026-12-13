@@ -133,14 +133,27 @@ export function safeNative(raw) {
   const original = text(raw.original, 600);
   return language && original ? { language, original } : null;
 }
+// The English version as Lia says it. The voice service takes a limited amount
+// of text per request, so a very long answer is spoken up to the last whole
+// sentence that fits, and the learner is told the rest is on screen.
+export function englishToSay(english, limit = 380) {
+  if (english.length <= limit) return english;
+  const sentences = english.match(/[^.!?]+[.!?]+/g) || [];
+  let spoken = "";
+  for (const sentence of sentences) {
+    if ((spoken + sentence).length > limit) break;
+    spoken += sentence;
+  }
+  if (!spoken) spoken = `${english.slice(0, limit).replace(/\s+\S*$/, "")}.`;
+  return `${spoken.trim()} The rest is on your screen.`;
+}
 export function turnOutcome({ check, said, reply, previous = null, review = null, hintsSoFar = 0, native = null }) {
   if (native) {
     // The learner used their own language. Lia stays in English: she says the
-    // English version once (when it is short enough to be worth hearing) and
-    // carries on. It is not a mistake, so nothing is checked or counted wrong,
+    // English version, however long their answer was, and carries on. It is not a mistake, so nothing is checked or counted wrong,
     // except that a review question answered this way stays due.
     return {
-      spoken: said.length <= 140 ? `In English: “${said}” ${reply}`.slice(0, 480) : reply,
+      spoken: `In English: “${englishToSay(said)}” ${reply}`,
       stored: { stage: "translated", language: native.language, native: native.original, ...(review ? { review: { pattern: review.pattern, ok: false } } : {}) },
     };
   }
@@ -568,12 +581,12 @@ export function createCoachService(config, fetchImpl) {
       const notEnglish = !!native || mostlyNativeScript(said);
       const question = [...session.transcript].reverse().find((t) => t.role === "assistant")?.content || "";
       const previous = [...session.transcript].reverse().find((t) => t.role === "user")?.correction || null;
-      const save = (spoken, stored) =>
+      const save = (spoken, stored, heard = said) =>
         rpc(token, "coach_append_turn", {
           p_id: session.id,
           p_revision: session.revision,
           p_turn_id: turnId,
-          p_text: said,
+          p_text: heard,
           p_reply: spoken,
           p_correction: stored,
           p_duration: Number.isInteger(body.durationSeconds)
@@ -612,7 +625,7 @@ export function createCoachService(config, fetchImpl) {
           : "This is the free part of the call: talk naturally inside the scenario and come back to today's focus when it fits.";
       const system = `You are Lia, a supportive English speaking tutor. ${scenario.instruction}
 Learner level: ${session.profile.level}. Goal: ${session.profile.goal}. The conversation stays in English.
-Return JSON {"reply":"a brief natural reaction and exactly one follow-up question"}.
+Return JSON {"reply":"a brief natural reaction and exactly one follow-up question"${notEnglish && !native ? ',"english":"the learner\'s last message put into natural, simple English"' : ""}}.
 ${
         focus
           ? `Today's speaking focus: ${focus.title}. ${focus.aim} Example questions: ${focus.ask.join(" / ")} ${phase}\n`
@@ -642,16 +655,21 @@ ${
         ),
         notEnglish ? null : runCheck(),
       ]);
+      // Typed in another language, or speech the app could not translate: the
+      // coach supplied the English, so it is handled like any translated answer.
+      const late = !native && notEnglish && text(raw?.english, 2000) && !mostlyNativeScript(raw.english)
+        ? { english: text(raw.english, 2000), native: { language: "", original: text(said, 600) } }
+        : null;
       const outcome = turnOutcome({
         check,
-        said,
+        said: late ? late.english : said,
         reply: safeCoachReply(raw).reply,
         previous,
         review,
-        native,
+        native: late ? late.native : native,
         hintsSoFar: session.transcript.filter((t) => t.role === "user" && t.correction?.stage === "hint").length,
       });
-      return { session: await save(outcome.spoken, outcome.stored) };
+      return { session: await save(outcome.spoken, outcome.stored, late ? late.english : said) };
     }
     if (path === "/api/coach/complete") {
       const session = await sessionFor(token, user, body.sessionId);
