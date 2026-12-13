@@ -44,6 +44,11 @@ export async function record({ signal, onLevel = () => {} } = {}) {
     let settled = false;
     let hasSpeech = false;
     let quietSince = 0;
+    // For pace and pauses: when the learner first and last made sound, and the
+    // longest silence in between. Measured here because only the device hears it.
+    let firstSpeech = 0;
+    let lastSpeech = 0;
+    let longestPause = 0;
     let finish;
     const done = new Promise((resolve, reject) => {
       finish = (error, cancelled = false) => {
@@ -57,12 +62,16 @@ export async function record({ signal, onLevel = () => {} } = {}) {
         audioMode("playback");
         onLevel(0);
         if (error) reject(error);
-        else
-          resolve(
-            cancelled
-              ? null
-              : new Blob(chunks, { type: mimeType.split(";")[0] }),
-          );
+        else if (cancelled) resolve(null);
+        else {
+          const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+          // Time from the first sound to the last, so waiting before speaking and
+          // the silence that ends the recording do not count against the learner.
+          blob.speech = firstSpeech && lastSpeech > firstSpeech
+            ? { ms: Math.round(lastSpeech - firstSpeech), longestPauseMs: Math.round(longestPause) }
+            : null;
+          resolve(blob);
+        }
       };
     });
     const stop = () => {
@@ -92,6 +101,10 @@ export async function record({ signal, onLevel = () => {} } = {}) {
       );
       onLevel(Math.min(1, rms * 8));
       if (rms > 0.018) {
+        const now = performance.now();
+        if (!firstSpeech) firstSpeech = now;
+        else if (now - lastSpeech > longestPause) longestPause = now - lastSpeech;
+        lastSpeech = now;
         hasSpeech = true;
         quietSince = 0;
       } else if (hasSpeech) {

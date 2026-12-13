@@ -2,10 +2,14 @@
 // content). No React and no network here, so it can be unit tested.
 import { LEVELS, GOALS, SCENARIOS, scenarioById, recommendedScenario } from "../../shared/coach.js";
 import { DEFAULT_SETUP, SETUP_OPTIONS, TODAY, REPORT, PRACTICE, PROGRESS } from "./sample.js";
+import { daysBetween, dueReviews, historyFrom, lastLevelCheck, mastery, paceTrend, patternList, today as todayKey, weeklyNote } from "../../shared/learning.js";
 
 export const LEVEL_MAP = Object.fromEntries(SETUP_OPTIONS.level.map((label, i) => [label, LEVELS[i]]));
 export const GOAL_MAP = Object.fromEntries(SETUP_OPTIONS.goal.map((label, i) => [label, GOALS[i]]));
 const reverse = (map, value, fallback) => Object.keys(map).find((key) => map[key] === value) || fallback;
+
+// The server's level name as the learner sees it on the setup screen.
+export const levelLabel = (level) => Object.keys(LEVEL_MAP).find((label) => LEVEL_MAP[label] === level) || level;
 
 export function setupFromProfile(profile) {
   if (!profile) return { ...DEFAULT_SETUP };
@@ -74,6 +78,13 @@ export function liveViews(overview) {
   const byCategory = {};
   for (const fix of recentFixes) byCategory[fix.category] = (byCategory[fix.category] || 0) + 1;
 
+  // Progress that is worked out from the learner's own finished calls.
+  const history = historyFrom(overview.sessions);
+  const map = mastery(history);
+  const due = dueReviews(map)[0] || null;
+  const levelCheck = lastLevelCheck(history);
+  const pace = paceTrend(history);
+
   return {
     capabilities: overview.capabilities,
     today: {
@@ -81,6 +92,13 @@ export function liveViews(overview) {
       streakDays: streakDays(completed) || null,
       scenario: { id: scenario.id, title: scenario.title, minutes: scenario.minutes },
       focus: overview.focus ? { title: overview.focus.title, aim: overview.focus.aim } : null,
+      // One pattern whose review day has come: Lia opens the call with it.
+      review: due ? { name: due.name } : null,
+      // Offered before the first check, and again two weeks after the last one.
+      levelCheck: {
+        due: !levelCheck || daysBetween(levelCheck.day, todayKey()) >= 14,
+        last: levelCheck ? { level: levelLabel(levelCheck.level), when: whenLabel(`${levelCheck.day}T12:00:00Z`) } : null,
+      },
       warmupCount: Math.min(recentFixes.length, 3),
       lastReport: latest
         ? { id: latest.id, label: `${whenLabel(latest.completed_at || latest.created_at)}'s report`, text: `${plural(correctionsOf(latest).length, "thing")} to fix` }
@@ -105,6 +123,11 @@ export function liveViews(overview) {
       ],
       week,
       score: null,
+      weekly: weeklyNote(history).map((line) => line.text),
+      patterns: patternList(map).map((entry) => ({ name: entry.name, right: entry.right, total: entry.right + entry.wrong, status: entry.status })),
+      pace: pace.length
+        ? { now: pace.at(-1).words_per_minute, before: pace.length > 1 ? pace[0].words_per_minute : null, calls: pace.length }
+        : null,
       calls: completed.slice(0, 5).map((session) => ({
         id: session.id,
         title: title(session),
@@ -127,6 +150,10 @@ export function reportView(session) {
     fixes: (report.corrections || []).map((fix) => ({ wrong: fix.original, right: fix.corrected, rule: fix.explanation })),
     nextSteps: report.next_steps || [],
     repeats: null,
+    selfCorrected: report.self_corrected || 0,
+    speaking: report.speaking || null,
+    levelCheck: report.level_check ? { level: levelLabel(report.level_check.level), reason: report.level_check.reason || "" } : null,
+    isLevelCheck: session.profile?.mode === "level",
   };
 }
 
@@ -137,6 +164,8 @@ export const SAMPLE_VIEWS = {
     streakDays: TODAY.streakDays,
     scenario: { id: "interview", title: TODAY.scenario, minutes: TODAY.minutes },
     focus: { title: "Interview basics", aim: "Answer Tell me about yourself and Why this job in four or five clear sentences." },
+    review: { name: "Simple past with a finished time" },
+    levelCheck: { due: true, last: null },
     warmupCount: TODAY.warmupCount,
     lastReport: { id: "sample", label: "Yesterday's report", text: TODAY.lastReport },
     allowance: { left: TODAY.freeMinutesLeft, perDay: TODAY.freeMinutesPerDay },
@@ -152,6 +181,13 @@ export const SAMPLE_VIEWS = {
     stats: PROGRESS.stats,
     week: PROGRESS.week,
     score: PROGRESS.score,
+    weekly: ["Simple past with a finished time: right 4 of 10 last week, 8 of 10 this week."],
+    patterns: [
+      { name: "Simple past with a finished time", right: 12, total: 20, status: "improving" },
+      { name: "Since and for with have been", right: 3, total: 9, status: "learning" },
+      { name: "Discuss without about", right: 6, total: 7, status: "mastered" },
+    ],
+    pace: { now: 108, before: 92, calls: 6 },
     calls: PROGRESS.calls.map((call) => ({ ...call, id: "sample" })),
     reminder: PROGRESS.reminder,
     plan: PROGRESS.plan,
@@ -167,5 +203,9 @@ export const SAMPLE_REPORT = {
   fixes: REPORT.fixes,
   nextSteps: [],
   repeats: REPORT.repeats,
+  selfCorrected: 1,
+  speaking: { answers: 6, words: 142, words_per_minute: 108, longest_pause_seconds: 2.4, fillers_per_100_words: 3.5 },
+  levelCheck: null,
+  isLevelCheck: false,
 };
 

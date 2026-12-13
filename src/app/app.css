@@ -324,3 +324,6 @@ button.scenario { text-align: left; font-family: inherit; }
 .focus-label { font-size: 12px; font-weight: 700; color: #d9dafb; }
 .focus-title { font-size: 16px; font-weight: 800; }
 .focus-aim { font-size: 13px; line-height: 1.45; color: #e4e5fc; }
+.status { flex: none; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 99px; background: var(--primary-tint); color: var(--primary-deep); }
+.status.learning { background: var(--warn-tint); color: var(--warn); }
+.status.mastered, .status.strong { background: var(--good-tint); color: var(--good); }

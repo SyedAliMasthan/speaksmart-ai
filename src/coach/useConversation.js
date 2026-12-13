@@ -15,6 +15,8 @@ export default function useConversation(sessionId) {
   const pendingTurn = useRef(null);
   const busy = useRef(false);
   const secondsRef = useRef(0);
+  // Timings of the answers spoken in this call, sent with the final report.
+  const speech = useRef([]);
   const update = (value) => {
     current.current = value;
     setSession(value);
@@ -81,7 +83,7 @@ export default function useConversation(sessionId) {
         "Audio could not play. Your tutor’s reply is available in the transcript.",
       );
   }
-  async function send(text, voice = false) {
+  async function send(text, voice = false, timing = null) {
     if (
       busy.current ||
       !text.trim() ||
@@ -117,6 +119,7 @@ export default function useConversation(sessionId) {
       );
       if (controller.signal.aborted) return;
       update(value);
+      if (timing) speech.current.push({ turnId: pendingTurn.current.turnId, ...timing });
       pendingTurn.current = null;
       setDraft("");
       if (voice) await speakText(value.transcript.at(-1).content, controller);
@@ -163,7 +166,7 @@ export default function useConversation(sessionId) {
         throw new Error("No speech was recognised. Please try again.");
       setDraft(text);
       busy.current = false;
-      await send(text, true);
+      await send(text, true, blob.speech || null);
     } catch (e) {
       if (!controller.signal.aborted) {
         setError(e.message);
@@ -205,6 +208,7 @@ export default function useConversation(sessionId) {
           sessionId,
           revision: current.current.revision,
           durationSeconds: secondsRef.current,
+          speech: speech.current.slice(-40),
         },
         controller.signal,
       );

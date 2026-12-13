@@ -123,13 +123,13 @@ function useStartCall() {
   const navigate = useNavigate();
   const [starting, setStarting] = useState("");
   const [error, setError] = useState("");
-  const start = async (scenarioId) => {
+  const start = async (scenarioId, mode = "") => {
     unlockAudio(); // the tap that starts a call also allows sound for the call
     if (starting) return;
-    setStarting(scenarioId);
+    setStarting(mode || scenarioId);
     setError("");
     try {
-      navigate(`/call/${await startCall(scenarioId)}`);
+      navigate(`/call/${await startCall(scenarioId, mode)}`);
     } catch (failure) {
       setError(failure.message);
       setStarting("");
@@ -161,6 +161,7 @@ export function Today() {
               <span className="focus-label">Today's focus</span>
               <span className="focus-title">{today.focus.title}</span>
               <span className="focus-aim">{today.focus.aim}</span>
+              {today.review && <span className="focus-aim">Lia starts with a quick review: {today.review.name}.</span>}
             </div>
           )}
           <button type="button" className="btn light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
@@ -168,6 +169,21 @@ export function Today() {
           </button>
         </section>
         {error && <p role="alert" className="notice bad">{error}</p>}
+        {today.levelCheck?.due && (
+          <section className="card">
+            <div className="eyebrow">Level check · about 5 minutes</div>
+            <div className="card-title">
+              {today.levelCheck.last ? "Time to check your level again" : "Find your real level"}
+            </div>
+            <p className="small muted">
+              Six questions, easiest first. Lia does not correct you until the end.
+              {today.levelCheck.last ? ` Last result: ${today.levelCheck.last.level}, ${today.levelCheck.last.when.toLowerCase()}.` : ""}
+            </p>
+            <button type="button" className="link" onClick={() => start(today.scenario.id, "level")} disabled={!!starting}>
+              {starting === "level" ? "Starting" : "Start level check"}
+            </button>
+          </section>
+        )}
         {today.warmupCount > 0 && (
           <section className="card">
             <div className="eyebrow">Warm-up · 2 minutes</div>
@@ -342,7 +358,7 @@ function LiveCall({ sessionId }) {
 
   return (
     <CallFrame
-      title={session?.profile?.focus?.title ? `Focus: ${session.profile.focus.title}` : "Call with Lia"}
+      title={session?.profile?.mode === "level" ? "Level check" : session?.profile?.focus?.title ? `Focus: ${session.profile.focus.title}` : "Call with Lia"}
       seconds={call.seconds}
       status={CALL_STATUS[state] || "Your turn"}
       live={recording || state === "speaking"}
@@ -360,7 +376,20 @@ function LiveCall({ sessionId }) {
         </>
       }
     >
-      {lastYou?.correction && (
+      {lastYou?.correction?.stage === "hint" && (
+        <div className="bubble fix">
+          <span className="who">Try that sentence again</span>
+          <span style={{ fontWeight: 700 }}>{lastYou.correction.hint}</span>
+          <span className="small">Lia will tell you the answer if it is still not right.</span>
+        </div>
+      )}
+      {lastYou?.correction?.self_corrected && (
+        <div className="bubble fix">
+          <span className="who">You fixed it yourself</span>
+          <span style={{ fontWeight: 700 }}>{lastYou.content}</span>
+        </div>
+      )}
+      {lastYou?.correction?.corrected && !lastYou.correction.silent && (
         <div className="bubble fix">
           <span className="who">Say it like this</span>
           <span style={{ fontWeight: 700 }}>{lastYou.correction.corrected}</span>
@@ -422,12 +451,26 @@ export function Call() {
 }
 
 export function Report() {
-  const { live } = useAppData();
+  const { live, setup, saveSetup } = useAppData();
   const { id } = useParams();
   const navigate = useNavigate();
   const [view, setView] = useState(live ? null : SAMPLE_REPORT);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [savingLevel, setSavingLevel] = useState(false);
+  const [levelSaved, setLevelSaved] = useState(false);
+  const useLevel = async () => {
+    setSavingLevel(true);
+    setError("");
+    try {
+      await saveSetup({ language: setup.language, goal: setup.goal, level: view.levelCheck.level });
+      setLevelSaved(true);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setSavingLevel(false);
+    }
+  };
 
   useEffect(() => {
     if (!live) return undefined;
@@ -457,6 +500,23 @@ export function Report() {
           {view.scenario} · {view.minutes} minute{view.minutes === 1 ? "" : "s"} · {view.when}
         </p>
       </div>
+      {view.levelCheck && (
+        <section className="card focus" aria-label="Your level">
+          <div className="eyebrow" style={{ color: "var(--primary-deep)" }}>Your level today</div>
+          <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.25 }}>{view.levelCheck.level}</div>
+          {view.levelCheck.reason && <p className="small muted">{view.levelCheck.reason}</p>}
+          {view.levelCheck.level === setup.level ? (
+            <p className="small muted">This matches the level Lia already uses with you.</p>
+          ) : levelSaved ? (
+            <p className="notice">Lia will now use this level.</p>
+          ) : (
+            <button type="button" className="btn mid" onClick={useLevel} disabled={savingLevel}>
+              {savingLevel ? "Saving" : `Use this level (now ${setup.level})`}
+            </button>
+          )}
+          <p className="small muted">Judged by AI from six answers. It is a guide for practice, not a certificate.</p>
+        </section>
+      )}
       {view.summary && <p style={{ fontSize: 15, lineHeight: 1.5 }}>{view.summary}</p>}
       {view.wentWell.length > 0 && (
         <section className="card good">
@@ -484,6 +544,25 @@ export function Report() {
               <div key={step}><span style={{ fontSize: 15, lineHeight: 1.45 }}>{step}</span></div>
             ))}
           </div>
+        </>
+      )}
+      {view.selfCorrected > 0 && (
+        <p className="notice">
+          You fixed {view.selfCorrected} sentence{view.selfCorrected === 1 ? "" : "s"} yourself after a hint.
+        </p>
+      )}
+      {view.speaking && (
+        <>
+          <h2 className="h2" style={{ fontSize: 18 }}>How you spoke</h2>
+          <div className="stats">
+            <div className="stat"><b>{view.speaking.words_per_minute}</b><span>Words a minute</span></div>
+            <div className="stat"><b>{view.speaking.longest_pause_seconds}s</b><span>Longest pause</span></div>
+            <div className="stat"><b>{view.speaking.fillers_per_100_words}</b><span>Fillers per 100 words</span></div>
+          </div>
+          <p className="small muted">
+            Measured on your phone across {view.speaking.answers} spoken answer{view.speaking.answers === 1 ? "" : "s"}. Fluent
+            speakers usually talk at about 120 to 150 words a minute; clear matters more than fast.
+          </p>
         </>
       )}
       <div className="stack" style={{ gap: 4 }}>
@@ -612,6 +691,8 @@ export function Practice() {
   );
 }
 
+const STATUS_LABEL = { learning: "Learning", improving: "Improving", mastered: "Mastered", strong: "Strong" };
+
 export function Progress() {
   const { views } = useAppData();
   const { progress } = views;
@@ -655,6 +736,44 @@ export function Progress() {
               <span>{progress.score.change}</span>
             </div>
             <p className="small muted">Average out of 10, from repeated sentences only.</p>
+          </section>
+        )}
+        {progress.weekly?.length > 0 && (
+          <>
+            <h2 className="h2">This week against last week</h2>
+            <div className="list">
+              {progress.weekly.map((line) => (
+                <div key={line}><span style={{ fontSize: 15, lineHeight: 1.45 }}>{line}</span></div>
+              ))}
+            </div>
+          </>
+        )}
+        {progress.patterns?.length > 0 && (
+          <>
+            <h2 className="h2">What you are working on</h2>
+            <div className="list">
+              {progress.patterns.map((pattern) => (
+                <div key={pattern.name} className="row between">
+                  <span>
+                    <span className="item-title">{pattern.name}</span>
+                    <span className="item-sub">Right {pattern.right} of {pattern.total} times</span>
+                  </span>
+                  <span className={`status ${pattern.status}`}>{STATUS_LABEL[pattern.status]}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {progress.pace && (
+          <section className="card" style={{ gap: 4 }}>
+            <div className="label" style={{ fontSize: 15, fontWeight: 800 }}>Speaking pace</div>
+            <div className="trend">
+              <b>{progress.pace.now}</b>
+              <span>words a minute in your last spoken call</span>
+            </div>
+            {progress.pace.before !== null && (
+              <p className="small muted">It was {progress.pace.before} at the start of your last {progress.pace.calls} spoken calls.</p>
+            )}
           </section>
         )}
         <h2 className="h2">Recent calls</h2>

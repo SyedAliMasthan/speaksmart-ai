@@ -81,10 +81,11 @@ export function AppDataProvider({ children }) {
       await refresh();
       setRedo(false);
     };
-    const startCall = async (scenarioId) => {
+    // mode "level" starts a level check instead of an ordinary call.
+    const startCall = async (scenarioId, mode = "") => {
       if (!LIVE) return "sample";
       const sessionId = crypto.randomUUID();
-      await coach("start", { sessionId, scenarioId });
+      await coach("start", { sessionId, scenarioId, ...(mode ? { mode } : {}) });
       return sessionId;
     };
     const forgetMemory = async () => {

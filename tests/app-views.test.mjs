@@ -110,3 +110,35 @@ test("the report shows the saved review and never a pronunciation score", () => 
   assert.deepEqual(view.nextSteps, ["Practise the past tense."]);
   assert.equal(view.repeats, null);
 });
+
+test("reviews, level checks, patterns and pace come from the learner's own calls", () => {
+  const P = "past-finished-time";
+  const sessions = [
+    session("a", 1, 480, [], { report: { summary: "x", corrections: [], patterns: { wrong: {}, right: { [P]: 2 } }, speaking: { words_per_minute: 104 } } }),
+    session("b", 3, 600, [], { report: { summary: "x", corrections: [], patterns: { wrong: { [P]: 3, "discuss-about": 1 }, right: {} }, speaking: { words_per_minute: 90 }, level_check: { level: LEVEL_MAP["Getting there"], reason: "Connected sentences." } } }),
+  ];
+  const views = liveViews({ profile, sessions, legacySessions: [], capabilities });
+  assert.deepEqual(views.today.review, { name: "Discuss without about" });
+  assert.equal(views.today.levelCheck.due, false);
+  assert.equal(views.today.levelCheck.last.level, "Getting there");
+  assert.deepEqual(views.progress.patterns[0], { name: "Discuss without about", right: 0, total: 1, status: "learning" });
+  assert.deepEqual(views.progress.patterns[1], { name: "Simple past with a finished time", right: 2, total: 5, status: "improving" });
+  assert.deepEqual(views.progress.pace, { now: 104, before: 90, calls: 2 });
+
+  const fresh = liveViews({ profile, sessions: [], legacySessions: [], capabilities });
+  assert.equal(fresh.today.review, null);
+  assert.deepEqual(fresh.today.levelCheck, { due: true, last: null });
+  assert.deepEqual(fresh.progress.patterns, []);
+  assert.equal(fresh.progress.pace, null);
+
+  const old = liveViews({ profile, sessions: [session("c", 20, 600, [], { report: { summary: "x", corrections: [], level_check: { level: LEVEL_MAP.Beginner, reason: "" } } })], legacySessions: [], capabilities });
+  assert.equal(old.today.levelCheck.due, true, "offered again after two weeks");
+});
+
+test("a level-check report shows the level in the learner's own words", () => {
+  const view = reportView({ ...session("a", 0, 300, []), profile: { mode: "level" }, report: { summary: "x", corrections: [], self_corrected: 2, speaking: { words_per_minute: 100 }, level_check: { level: LEVEL_MAP.Comfortable, reason: "Long accurate answers." } } });
+  assert.deepEqual(view.levelCheck, { level: "Comfortable", reason: "Long accurate answers." });
+  assert.equal(view.isLevelCheck, true);
+  assert.equal(view.selfCorrected, 2);
+  assert.equal(view.speaking.words_per_minute, 100);
+});
