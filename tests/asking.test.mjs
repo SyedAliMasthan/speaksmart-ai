@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROFILE_DEFAULTS } from "../shared/coach.js";
 import { evidenceFromTranscript } from "../shared/learning.js";
-import { correctionNotes, createCoachService, isRetryOf, safeAsked, turnOutcome } from "../server/coach/service.mjs";
+import { correctionNotes, createCoachService, isRetryOf, safeAsked, soundsLikeAskingTeacher, turnOutcome } from "../server/coach/service.mjs";
 
 const HINT = { stage: "hint", hint: "Think about the tense.", category: "grammar", pattern: "since-for-perfect" };
 const HINTED = "I am living in Bangalore since five years";
@@ -114,4 +114,22 @@ test("a learner's question reaches the coach with the notes and is answered in f
   const saved = calls.find((c) => c.url.endsWith("/coach_append_turn")).body;
   assert.equal(saved.p_reply, explanation, "not cut down to one short sentence, and no 'try again' about the question itself");
   assert.deepEqual(saved.p_correction, { ...HINT, asked: true, about: HINTED });
+});
+
+test("Lia's set phrases change from turn to turn, and the default stays the same", () => {
+  const check = { has_mistake: true, corrected: "I went there yesterday.", pattern: "past-finished-time", hint: "Think about the tense." };
+  const openers = new Set();
+  for (let turn = 0; turn < 8; turn += 1) openers.add(turnOutcome({ check, said: "I have gone there yesterday", reply: "r", turn }).spoken.split(" Think")[0]);
+  assert.deepEqual([...openers], ["Almost.", "Good try.", "Nearly there.", "So close."]);
+  assert.ok(turnOutcome({ check, said: "I have gone there yesterday", reply: "r" }).spoken.startsWith("Almost."));
+  const praise = new Set();
+  for (let turn = 0; turn < 4; turn += 1) praise.add(turnOutcome({ check: FINE, said: "I have been living in Bangalore for five years", reply: "", previous: HINT, previousSaid: HINTED, turn }).spoken.trim());
+  assert.equal(praise.size, 4);
+});
+
+test("an ordinary answer with a mistake is not mistaken for a question to the teacher", () => {
+  for (const said of ["what is my mistake", "why advices is wrong", "please tell me the correct sentence", "i dont understand can you explain", "can you repeat the question", "how do i say this in english", "what does prepone mean"])
+    assert.ok(soundsLikeAskingTeacher(said), said);
+  for (const said of ["she suggested me to speak slowly in meetings", "she said me to prepare more before the meeting", "i have went to chennai last week", "six people are there in my team"])
+    assert.ok(!soundsLikeAskingTeacher(said), said);
 });
