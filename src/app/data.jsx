@@ -96,6 +96,15 @@ export function AppDataProvider({ children }) {
       await coach("forget");
       await refresh();
     };
+    // Whether Lia may open a call with "Last time you told me...".
+    const setMentionLastCall = async (on) => {
+      if (!LIVE) {
+        setSampleMemory((current) => (current ? { ...current, quiet: !on } : current));
+        return;
+      }
+      await coach("memory-settings", { mentionLastCall: on });
+      await refresh();
+    };
     const profile = LIVE ? overview?.profile || null : sampleSetup.done ? sampleSetup : null;
     return {
       live: LIVE,
@@ -114,6 +123,7 @@ export function AppDataProvider({ children }) {
       // What Lia has noted about this learner, or null when she remembers nothing.
       memory: LIVE ? overview?.memory || null : sampleMemory,
       forgetMemory,
+      setMentionLastCall,
       views: LIVE ? (overview ? liveViews(overview) : null) : SAMPLE_VIEWS,
     };
   }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo, sampleMemory]);

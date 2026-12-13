@@ -802,7 +802,19 @@ export function Progress() {
 }
 
 export function Profile() {
-  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory } = useAppData();
+  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, setMentionLastCall } = useAppData();
+  const [switching, setSwitching] = useState(false);
+  const toggleMention = async () => {
+    setSwitching(true);
+    setError("");
+    try {
+      await setMentionLastCall(memory.quiet === true);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setSwitching(false);
+    }
+  };
   const { progress } = views;
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -914,6 +926,25 @@ export function Profile() {
                 ))}
               </div>
             )}
+            {memory.avoid?.length > 0 && (
+              <div>
+                <span className="item-sub" style={{ marginTop: 0 }}>Lia will not bring up</span>
+                {memory.avoid.map((item) => (
+                  <span key={item} style={{ display: "block", fontSize: 15, lineHeight: 1.45 }}>{item}</span>
+                ))}
+              </div>
+            )}
+            <div className="row between">
+              <span>
+                <span className="item-title">Mention my last call</span>
+                <span className="item-sub">
+                  {memory.quiet ? "Off. Lia starts each call fresh." : "On. Lia says it once, at the start of your next call."}
+                </span>
+              </span>
+              <button type="button" className="link" role="switch" aria-checked={!memory.quiet} onClick={toggleMention} disabled={switching}>
+                {switching ? "Saving" : memory.quiet ? "Turn on" : "Turn off"}
+              </button>
+            </div>
             <div>
               <button type="button" className="link" onClick={forget} disabled={forgetting === "busy"}>
                 {forgetting === "ask" ? "Tap again to erase this for good" : forgetting === "busy" ? "Erasing" : "Forget everything"}
