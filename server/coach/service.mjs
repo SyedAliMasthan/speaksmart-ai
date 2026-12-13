@@ -446,20 +446,27 @@ export function createCoachService(config, fetchImpl) {
   // OpenRouter passes the request to a company that runs the model: only ones
   // that do not keep or train on what learners say, and that honour every
   // setting sent (JSON answers, low thinking effort).
-  const providers = [
+  const available = [
     config.openrouterKey && {
+      name: "openrouter",
       url: "https://openrouter.ai/api/v1/chat/completions",
       key: config.openrouterKey,
       // Fastest host first: on a voice call a second saved matters more than
       // the price, which measured at well under a rupee a call either way.
       extra: { provider: { data_collection: "deny", require_parameters: true, sort: "throughput" } },
     },
-    config.groqKey && { url: "https://api.groq.com/openai/v1/chat/completions", key: config.groqKey, extra: {} },
+    config.groqKey && { name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: config.groqKey, extra: {} },
   ].filter(Boolean);
+  // FIRST_PROVIDER picks which one is asked first (for example Groq's free
+  // allowance while testing, with OpenRouter's paid credit as the backup).
+  const providers = [...available.filter((p) => p.name === config.firstProvider), ...available.filter((p) => p.name !== config.firstProvider)];
+  // When there is a backup, the first service gets a short time to answer: on a
+  // voice call it is better to ask the backup than to keep the learner waiting.
+  const FIRST_TRY_MS = 8000;
   // One request to one model at one service. Throws HttpError; `retryable` marks
   // the failures another model or service may be able to serve (busy, over its
   // allowance, out of credit, bad output).
-  async function ask(provider, name, messages, maxTokens, temperature) {
+  async function ask(provider, name, messages, maxTokens, temperature, waitMs = 25000) {
     let response;
     try {
       response = await fetchImpl(
@@ -482,7 +489,7 @@ export function createCoachService(config, fetchImpl) {
             // enough for coaching and uses fewer tokens.
             ...(/gpt-oss/.test(name) ? { reasoning_effort: "low" } : {}),
           }),
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(waitMs),
           redirect: "error",
         },
       );
@@ -519,9 +526,10 @@ export function createCoachService(config, fetchImpl) {
     const tries = providers.map((provider) => [provider, use]);
     if (other !== use) tries.push([providers[0], other]);
     let failure;
-    for (const [provider, name] of tries.slice(0, 3)) {
+    const planned = tries.slice(0, 3);
+    for (const [index, [provider, name]] of planned.entries()) {
       try {
-        return await ask(provider, name, messages, maxTokens, temperature);
+        return await ask(provider, name, messages, maxTokens, temperature, index === 0 && providers.length > 1 ? FIRST_TRY_MS : 25000);
       } catch (error) {
         if (!error.retryable) throw error;
         failure = error;

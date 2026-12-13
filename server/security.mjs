@@ -23,6 +23,8 @@ export function loadConfig(env = process.env) {
     groqKey: env.GROQ_API_KEY || '', sarvamKey: env.SARVAM_API_KEY || '',
     // Optional second home for the same models. When set it is used first and Groq is the backup.
     openrouterKey: env.OPENROUTER_API_KEY || '',
+    // Which of the two is asked first when both have a key: "openrouter" (default) or "groq".
+    firstProvider: env.FIRST_PROVIDER === 'groq' ? 'groq' : 'openrouter',
     // Pronunciation scoring is optional: without both values the app simply does not offer it.
     azureKey: env.AZURE_SPEECH_KEY || '', azureRegion: /^[a-z0-9]{3,30}$/.test(env.AZURE_SPEECH_REGION || '') ? env.AZURE_SPEECH_REGION : '',
     coachModel: env.COACH_MODEL || 'openai/gpt-oss-120b',

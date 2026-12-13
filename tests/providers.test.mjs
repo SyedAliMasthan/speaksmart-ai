@@ -102,3 +102,50 @@ test("the OpenRouter key is read from the server's settings only", () => {
   assert.equal(loadConfig(env).openrouterKey, "");
   assert.equal(loadConfig({ ...env, OPENROUTER_API_KEY: "k" }).openrouterKey, "k");
 });
+
+test("FIRST_PROVIDER=groq asks Groq first and OpenRouter only when Groq refuses", async () => {
+  const both = { ...base, groqKey: "groq-secret", openrouterKey: "router-secret", firstProvider: "groq" };
+  const fine = harness(both);
+  await fine.turn();
+  assert.ok(fine.models().every((call) => call.url.includes(GROQ) && call.auth === "Bearer groq-secret"), "nothing is spent at OpenRouter while Groq answers");
+  // Groq over its free allowance: the same request goes to OpenRouter.
+  const limited = harness(both, { down: [GROQ], status: 429 });
+  const { session } = await limited.turn();
+  assert.equal(session.revision, 1);
+  assert.equal(limited.models().filter((call) => call.url.includes(GROQ)).length, 2);
+  const backup = limited.models().filter((call) => call.url.includes(ROUTER));
+  assert.equal(backup.length, 2);
+  assert.ok(backup.every((call) => call.auth === "Bearer router-secret" && call.body.provider.data_collection === "deny"));
+  // The setting only accepts the two known names.
+  const env = { APP_ORIGIN: "https://speaksmarts.in", SUPABASE_URL: "https://project.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x" };
+  assert.equal(loadConfig(env).firstProvider, "openrouter");
+  assert.equal(loadConfig({ ...env, FIRST_PROVIDER: "groq" }).firstProvider, "groq");
+  assert.equal(loadConfig({ ...env, FIRST_PROVIDER: "https://evil.test" }).firstProvider, "openrouter");
+});
+
+test("a slow first service is given up on after a few seconds when there is a backup", async () => {
+  const waits = [];
+  const user = { id: "11111111-1111-4111-8111-111111111111" };
+  const session = { id: sessionId, user_id: user.id, scenario_id: "daily", profile: PROFILE_DEFAULTS, transcript: [{ role: "assistant", content: "How was your day?" }], revision: 0, status: "active", duration_seconds: 0 };
+  const original = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => { waits.push(ms); return original.call(AbortSignal, ms); };
+  try {
+    const fetchImpl = async (url, options = {}) => {
+      if (url.includes("/coach_sessions?")) return Response.json(url.includes("select=id,") ? [] : [session]);
+      if (url.includes("/coach_profiles?")) return Response.json([{ ...PROFILE_DEFAULTS, user_id: user.id }]);
+      if (url.includes("/coach_memory")) return Response.json([]);
+      if (url.endsWith("/consume_ai_quota")) return Response.json(true);
+      if (url.includes(GROQ)) throw new Error("timed out");
+      if (url.includes(ROUTER)) return Response.json({ choices: [{ message: { content: JSON.stringify(JSON.parse(options.body).messages[0].content.startsWith("You are an experienced English teacher") ? { has_mistake: false, corrected: "" } : { reply: "Nice. What next?" }) } }] });
+      if (url.endsWith("/coach_append_turn")) return Response.json([{ ...session, revision: 1 }]);
+      throw new Error(`Unexpected URL ${url}`);
+    };
+    const handle = createCoachService({ ...base, groqKey: "g", openrouterKey: "r", firstProvider: "groq" }, fetchImpl);
+    const { session: saved } = await handle("/api/coach/turn", { sessionId, turnId, revision: 0, text: "I went there yesterday." }, { token: "t", user });
+    assert.equal(saved.revision, 1, "the backup answered");
+  } finally {
+    AbortSignal.timeout = original;
+  }
+  const modelWaits = waits.filter((ms) => ms === 8000 || ms === 25000);
+  assert.ok(modelWaits.includes(8000) && modelWaits.includes(25000), `first try is short, the backup gets the full time: ${modelWaits}`);
+});
