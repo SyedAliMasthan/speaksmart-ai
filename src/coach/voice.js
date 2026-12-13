@@ -37,7 +37,8 @@ export async function record({ signal, onLevel = () => {} } = {}) {
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
     context.createMediaStreamSource(stream).connect(analyser);
-    const recorder = new MediaRecorder(stream, { mimeType });
+    // A modest bitrate is plenty for speech and keeps a long answer small to upload.
+    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
     const chunks = [];
     let frame;
     let timer;
@@ -91,7 +92,7 @@ export async function record({ signal, onLevel = () => {} } = {}) {
     };
     recorder.onstop = () => finish();
     recorder.start();
-    timer = setTimeout(stop, 25000);
+    timer = setTimeout(stop, 28000);
     const data = new Float32Array(analyser.fftSize);
     function tick() {
       if (settled || recorder.state !== "recording") return;
@@ -109,7 +110,8 @@ export async function record({ signal, onLevel = () => {} } = {}) {
         quietSince = 0;
       } else if (hasSpeech) {
         if (!quietSince) quietSince = Date.now();
-        if (Date.now() - quietSince > 1800) return stop();
+        // 2.5 s of silence ends the answer: long enough to think mid-sentence.
+        if (Date.now() - quietSince > 2500) return stop();
       }
       frame = requestAnimationFrame(tick);
     }

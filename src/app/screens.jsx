@@ -376,6 +376,12 @@ function LiveCall({ sessionId }) {
         </>
       }
     >
+      {answers === 0 && session?.profile?.focus?.example && session.profile.mode !== "level" && !session.profile.review && (
+        <div className="bubble fix">
+          <span className="who">What it sounds like</span>
+          <span style={{ fontWeight: 700 }}>{session.profile.focus.example}</span>
+        </div>
+      )}
       {lastYou?.correction?.stage === "hint" && (
         <div className="bubble fix">
           <span className="who">Try that sentence again</span>

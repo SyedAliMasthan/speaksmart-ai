@@ -153,7 +153,7 @@ export default function useConversation(sessionId) {
       const blob = await capture.done;
       recording.current = null;
       if (controller.signal.aborted || !blob) return;
-      if (blob.size > 512 * 1024)
+      if (blob.size > 1536 * 1024)
         throw new Error("That recording was too long. Try a shorter answer.");
       setState("transcribing");
       const { text } = await request(

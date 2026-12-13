@@ -82,7 +82,8 @@ test("calls open with a level question, a review, or today's focus", () => {
   const review = openingFor(daily, memory, { focus, review: { pattern: P } });
   assert.equal(review, `Welcome back. Last time you told me about your interview. First, a quick review. How would you say this correctly: “${mistakeById(P).wrong}”`);
   const taught = openingFor(daily, null, { focus });
-  assert.equal(taught, `Hi, I’m Lia. Today we practise ${focus.title.charAt(0).toLowerCase()}${focus.title.slice(1)}. For example: “${focus.example}” ${focus.ask[0]}`);
+  assert.equal(taught, `Hi, I’m Lia. Today we practise ${focus.title.charAt(0).toLowerCase()}${focus.title.slice(1)}. ${focus.ask[0]}`);
+  assert.ok(taught.length < 160, "a short opening: the learner speaks within seconds");
   assert.equal(openingFor(daily, null, { review: { pattern: "made-up" } }), daily.opening);
   assert.equal(openingFor(daily, null), daily.opening);
 });
@@ -204,4 +205,15 @@ test("an ordinary call's report carries no level", async () => {
   const { session } = await h.handle("/api/coach/complete", { sessionId, revision: 2 }, h.context);
   assert.equal(session.report.level_check, undefined);
   assert.ok(!h.calls.find((c) => c.url.includes("api.groq.com")).body.messages[0].content.includes("level check"));
+});
+
+test("a long call is reviewed on its last lines so the review stays small", async () => {
+  const transcript = [{ role: "assistant", content: "Hi" }];
+  for (let i = 0; i < 40; i += 1) transcript.push({ role: "user", content: `answer ${i} ${"word ".repeat(200)}`, turn_id: `t${i}` }, { role: "assistant", content: `question ${i}` });
+  const h = harness({ session: { revision: 40, transcript } });
+  await h.handle("/api/coach/complete", { sessionId, revision: 40 }, h.context);
+  const sent = JSON.parse(h.calls.find((c) => c.url.includes("api.groq.com")).body.messages[1].content);
+  assert.equal(sent.transcript.length, 30);
+  assert.ok(sent.transcript.every((line) => line.content.length <= 320));
+  assert.equal(sent.transcript.at(-1).content, "question 39");
 });
