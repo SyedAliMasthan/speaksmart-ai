@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefReply, createCoachService, openingFor, safeCoachReply, safeGood, safeHint, safeReport, turnOutcome } from "../server/coach/service.mjs";
+import { briefReply, createCoachService, openingFor, safeCoachReply, safeGood, safeHint, safeNative, safeReport, turnOutcome } from "../server/coach/service.mjs";
 import { LEVEL_CHECK, LEVEL_CHECK_DONE, focusFor, mistakeById } from "../shared/tutor.js";
 import { PROFILE_DEFAULTS, scenarioById } from "../shared/coach.js";
-import { evidenceFromTranscript } from "../shared/learning.js";
+import { evidenceFromTranscript, mostlyNativeScript, speakingMeasures } from "../shared/learning.js";
 
 const P = "past-finished-time";
 const wrongCheck = { has_mistake: true, corrected: "I went there yesterday.", explanation: "Finished time.", category: "grammar", pattern: P, hint: "Check the tense with yesterday" };
@@ -228,4 +228,53 @@ test("whatever the model writes, Lia says one short reaction and one question", 
   assert.equal(briefReply("Tell me more about your team."), "Tell me more about your team.");
   assert.ok(briefReply("word ".repeat(200)).length <= 175);
   assert.ok(safeCoachReply({ reply: rambling }).reply.length <= 170);
+});
+
+test("an answer in the learner's own language is answered in English and not treated as a mistake", async () => {
+  const native = { language: "ta-IN", original: "நான் நேற்று அலுவலகத்திற்கு தாமதமாக சென்றேன்" };
+  const outcome = turnOutcome({ check: wrongCheck, said: "I went to the office late yesterday.", reply, native });
+  assert.equal(outcome.spoken, "In English: “I went to the office late yesterday.” Nice. What happened next?");
+  assert.deepEqual(outcome.stored, { stage: "translated", language: "ta-IN", native: native.original });
+  assert.deepEqual(evidenceFromTranscript([{ role: "user", content: "x", correction: outcome.stored }]), { wrong: {}, right: {} });
+  // A long sentence is shown, not read out, so Lia's turn stays short.
+  assert.equal(turnOutcome({ check: null, said: "word ".repeat(40).trim(), reply, native }).spoken, reply);
+  // A review answered in another language stays due.
+  assert.deepEqual(turnOutcome({ check: null, said: "I went.", reply, native, review: { pattern: P } }).stored.review, { pattern: P, ok: false });
+
+  assert.deepEqual(safeNative({ language: "hi-IN", original: " मैं कल " }), { language: "hi-IN", original: "मैं कल" });
+  for (const bad of [null, "x", { language: "en-IN", original: "hello" }, { language: "javascript:", original: "x" }, { language: "ta-IN", original: "" }]) assert.equal(safeNative(bad), null);
+
+  assert.equal(mostlyNativeScript("நான் நேற்று"), true);
+  assert.equal(mostlyNativeScript("मुझे कल client के साथ meeting attend करनी है"), true);
+  assert.equal(mostlyNativeScript("I went to Chennai yesterday"), false);
+  assert.equal(mostlyNativeScript(""), false);
+
+  // Through the request: no grammar check is run, and the coach is told to stay in English.
+  const h = harness({ check: wrongCheck });
+  const result = await h.handle("/api/coach/turn", { sessionId, turnId, revision: 0, text: "I went to the office late yesterday.", native }, h.context);
+  assert.equal(result.session.saved.p_correction.stage, "translated");
+  const models = h.calls.filter((c) => c.url.includes("api.groq.com"));
+  assert.equal(models.length, 1, "only the reply, no check");
+  assert.ok(models[0].body.messages[0].content.includes("Always reply in English only"));
+  assert.ok(models[0].body.messages[0].content.includes("said their last message in their own language"));
+  assert.equal(models[0].body.messages.at(-1).content, "I went to the office late yesterday.");
+
+  // Typed in another language: also not checked, still answered in English.
+  const typed = harness({ check: wrongCheck });
+  const typedResult = await typed.handle("/api/coach/turn", { sessionId, turnId, revision: 0, text: "நான் நேற்று அலுவலகத்திற்கு சென்றேன்" }, typed.context);
+  assert.equal(typedResult.session.saved.p_correction, null);
+  assert.equal(typed.calls.filter((c) => c.url.includes("api.groq.com")).length, 1);
+});
+
+test("translated answers appear in the report and are left out of the pace", () => {
+  const session = { profile: {}, transcript: [
+    { role: "assistant", content: "Hi" },
+    { role: "user", turn_id: "a", content: "I went to the office late yesterday.", correction: { stage: "translated", language: "ta-IN", native: "நான் நேற்று" } },
+    { role: "user", turn_id: "b", content: "then I had a long meeting with my manager and the client", correction: null },
+  ] };
+  const speech = [{ turnId: "a", ms: 4000 }, { turnId: "b", ms: 6000 }];
+  const report = safeReport({ summary: "Good.", strengths: [], next_steps: [] }, session, speech);
+  assert.deepEqual(report.translated, [{ english: "I went to the office late yesterday.", native: "நான் நேற்று", language: "ta-IN" }]);
+  assert.deepEqual(report.corrections, []);
+  assert.equal(speakingMeasures(session.transcript, speech).answers, 1);
 });

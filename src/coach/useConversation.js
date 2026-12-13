@@ -91,7 +91,9 @@ export default function useConversation(sessionId, options = {}) {
         "Audio could not play. Your tutor’s reply is available in the transcript.",
       );
   }
-  async function send(text, voice = false, timing = null) {
+  // native = { language, original } when the learner spoke another language and
+  // `text` is the English the app made of it.
+  async function send(text, voice = false, timing = null, native = null) {
     if (
       busy.current ||
       !text.trim() ||
@@ -122,6 +124,7 @@ export default function useConversation(sessionId, options = {}) {
           sessionId,
           ...pendingTurn.current,
           durationSeconds: secondsRef.current,
+          ...(native ? { native } : {}),
         },
         controller.signal,
       );
@@ -164,7 +167,7 @@ export default function useConversation(sessionId, options = {}) {
       if (blob.size > 1536 * 1024)
         throw new Error("That recording was too long. Try a shorter answer.");
       setState("transcribing");
-      const { text } = await request(
+      const { text, language, original } = await request(
         "voice/transcribe",
         { audio: await toBase64(blob), mimeType: blob.type, language: "en-IN" },
         controller.signal,
@@ -174,7 +177,9 @@ export default function useConversation(sessionId, options = {}) {
         throw new Error("No speech was recognised. Please try again.");
       setDraft(text);
       busy.current = false;
-      await send(text, true, blob.speech || null);
+      // An answer in another language has no English pace, so it is not timed.
+      if (original) await send(text, true, null, { language, original });
+      else await send(text, true, blob.speech || null);
     } catch (e) {
       if (!controller.signal.aborted) {
         setError(e.message);

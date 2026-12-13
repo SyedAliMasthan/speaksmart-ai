@@ -102,3 +102,35 @@ test('Lia speaks at the requested speed, within limits, and long corrections are
   r = await request(t, { path: '/api/voice/speak', body: { text: 'x'.repeat(601) }, providerBody: { audios: ['AAAA'] } });
   assert.equal(r.response.status, 400);
 });
+
+test('mother-tongue speech comes back as English with the original kept', async t => {
+  // A provider that answers differently for 'transcribe' and 'translate'.
+  const calls = [];
+  const app = createApp(config, { logger: { error() {} }, fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: userId, email_confirmed_at: '2026-01-01' });
+    if (url.endsWith('/consume_ai_quota')) return Response.json(true);
+    const mode = options.body.get('mode');
+    return Response.json(mode === 'translate'
+      ? { transcript: 'I went to the office late yesterday.', language_code: 'ta-IN' }
+      : { transcript: 'நான் நேற்று அலுவலகத்திற்கு தாமதமாக சென்றேன்.', language_code: 'ta-IN' });
+  } });
+  app.listen(0, '127.0.0.1'); await once(app, 'listening');
+  t.after(() => { app.closeAllConnections(); app.close(); });
+  const response = await fetch(`http://127.0.0.1:${app.address().port}/api/voice/transcribe`, { method: 'POST',
+    headers: { Origin: config.origin, Authorization: 'Bearer test.user.token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audio: 'AAAA', mimeType: 'audio/webm' }) });
+  assert.deepEqual(await response.json(), { text: 'I went to the office late yesterday.', confidence: 0, language: 'ta-IN', original: 'நான் நேற்று அலுவலகத்திற்கு தாமதமாக சென்றேன்.' });
+  const speech = calls.filter(c => String(c.url).includes('speech-to-text'));
+  assert.deepEqual(speech.map(c => c.options.body.get('mode')), ['transcribe', 'translate']);
+  assert.equal(calls.filter(c => String(c.url).endsWith('/consume_ai_quota')).length, 1, 'charged once');
+});
+test('English speech is written down as said and never sent for translation', async t => {
+  let r = await request(t, { path: '/api/voice/transcribe', body: { audio: 'AAAA', mimeType: 'audio/webm' }, providerBody: { transcript: 'i have went there yesterday', language_code: 'en-IN' } });
+  assert.deepEqual(r.data, { text: 'i have went there yesterday', confidence: 0, language: 'en-IN' });
+  assert.equal(r.calls.filter(c => String(c.url).includes('speech-to-text')).length, 1);
+  // Mis-detected as another language but written in English letters: still left alone.
+  r = await request(t, { path: '/api/voice/transcribe', body: { audio: 'AAAA', mimeType: 'audio/webm' }, providerBody: { transcript: 'i have went there yesterday', language_code: 'kn-IN' } });
+  assert.equal(r.data.text, 'i have went there yesterday'); assert.equal(r.data.original, undefined);
+  assert.equal(r.calls.filter(c => String(c.url).includes('speech-to-text')).length, 1);
+});

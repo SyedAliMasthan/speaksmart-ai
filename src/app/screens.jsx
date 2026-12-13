@@ -393,6 +393,15 @@ function LiveCall({ sessionId }) {
           <span style={{ fontWeight: 700 }}>{session.profile.focus.example}</span>
         </div>
       )}
+      {lastYou?.correction?.stage === "translated" && (
+        <div className="bubble fix">
+          <span className="who">In English</span>
+          <span style={{ fontWeight: 700 }}>{lastYou.content}</span>
+          <button type="button" className="link on-night" onClick={() => { unlockAudio(); call.repeat(lastYou.content); }} disabled={waiting || recording}>
+            Hear it
+          </button>
+        </div>
+      )}
       {lastYou?.correction?.stage === "hint" && (
         <div className="bubble fix">
           <span className="who">Try that sentence again</span>
@@ -430,7 +439,13 @@ function LiveCall({ sessionId }) {
       {(lastYou || call.draft) && (
         <div className="bubble you">
           <span className="who">You</span>
-          <span>{state === "transcribing" || state === "thinking" ? call.draft || lastYou?.content : lastYou?.content || call.draft}</span>
+          <span>
+            {state === "transcribing" || state === "thinking"
+              ? call.draft || lastYou?.content
+              : lastYou?.correction?.stage === "translated"
+                ? lastYou.correction.native
+                : lastYou?.content || call.draft}
+          </span>
         </div>
       )}
       {call.error && <p role="alert" className="notice bad on-night">{call.error}</p>}
@@ -561,6 +576,18 @@ export function Report() {
               <div key={step}><span style={{ fontSize: 15, lineHeight: 1.45 }}>{step}</span></div>
             ))}
           </div>
+        </>
+      )}
+      {view.translated?.length > 0 && (
+        <>
+          <h2 className="h2" style={{ fontSize: 18 }}>Said in your language</h2>
+          <p className="small muted">Lia answered in English. Here is how to say each one.</p>
+          {view.translated.map((item) => (
+            <section key={item.english} className="card" style={{ padding: 16 }}>
+              {item.native && <div className="small muted" lang={item.language || undefined}>{item.native}</div>}
+              <div className="right">{item.english}</div>
+            </section>
+          ))}
         </>
       )}
       {view.selfCorrected > 0 && (

@@ -161,7 +161,8 @@ export function speakingMeasures(transcript, speech) {
   }
   let answers = 0, words = 0, ms = 0, longest = 0, fillers = 0;
   for (const turn of Array.isArray(transcript) ? transcript : []) {
-    if (turn?.role !== "user" || !timed.has(turn.turn_id)) continue;
+    // An answer given in another language has no English pace to measure.
+    if (turn?.role !== "user" || !timed.has(turn.turn_id) || turn.correction?.stage === "translated") continue;
     const measure = timed.get(turn.turn_id);
     answers += 1;
     words += wordsIn(turn.content);
@@ -213,4 +214,13 @@ export function liaPace({ wordsPerMinute = null, level = "", setting = "auto" } 
   // or halting answer does not swing her speed.
   const pace = (matched * 2 + base) / 3;
   return Math.round(Math.min(Math.max(pace, PACE_LIMITS.min), PACE_LIMITS.max) * 100) / 100;
+}
+
+// True when most of the letters are in an Indian script (or Urdu's), i.e. the
+// learner used their own language rather than English.
+export function mostlyNativeScript(value) {
+  const letters = String(value).match(/\p{L}/gu) || [];
+  if (letters.length < 2) return false;
+  const native = letters.filter((ch) => /[\u0600-\u06FF\u0900-\u0DFF]/.test(ch)).length;
+  return native / letters.length >= 0.3;
 }

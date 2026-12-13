@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createCoachService, COACH_ROUTES } from './coach/service.mjs';
 import { HttpError, authenticate, consumeQuota, bearerToken, readJson, boundedJson, createLimiter, securityHeaders } from './security.mjs';
 import { LESSONS } from '../shared/lessons.js';
+import { mostlyNativeScript } from '../shared/learning.js';
 
 const LANGUAGES = new Set(['en-IN', 'ta-IN', 'hi-IN', 'te-IN', 'ml-IN', 'kn-IN', 'bn-IN']);
 const AUDIO_TYPES = new Set(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/mpeg']);
@@ -68,7 +69,7 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
       userId = user.id; active.set(userId, (active.get(userId) || 0) + 1);
       const body = await readJson(req, req.url === '/api/voice/transcribe' ? 5800000 : 65536);
       if (COACH_ROUTES.has(req.url)) return reply(200, await coach(req.url, body, { token, user }));
-      let providerUrl, options;
+      let providerUrl, options, hear;
       if (req.url === '/api/chat') {
         const messages = validateChat(body);
         if (!config.groqKey) throw new HttpError(503, 'AI practice is temporarily unavailable.');
@@ -90,13 +91,18 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
           const type = typeof body.mimeType === 'string' ? body.mimeType.split(';')[0] : '';
           if (!AUDIO_TYPES.has(type) || typeof body.audio !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.audio) || body.audio.length % 4 !== 0) throw new HttpError(400, 'Invalid recording.');
           const audio = Buffer.from(body.audio, 'base64');
-          if (!audio.length || audio.length > 512 * 1024) throw new HttpError(413, 'Recording is too large.');
-          const form = new FormData();
+          if (!audio.length || audio.length > 1536 * 1024) throw new HttpError(413, 'Recording is too large.');
           const extension = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' }[type];
-          form.append('file', new Blob([audio], { type }), `recording.${extension}`);
-          form.append('model', 'saaras:v3'); form.append('language_code', 'unknown'); form.append('mode', 'transcribe');
+          // 'transcribe' writes down what was said, in whatever language it was said;
+          // 'translate' gives the same speech in English.
+          hear = mode => {
+            const form = new FormData();
+            form.append('file', new Blob([audio], { type }), `recording.${extension}`);
+            form.append('model', 'saaras:v3'); form.append('language_code', 'unknown'); form.append('mode', mode);
+            return { method: 'POST', headers: { 'api-subscription-key': config.sarvamKey }, body: form };
+          };
           providerUrl = 'https://api.sarvam.ai/speech-to-text';
-          options = { method: 'POST', headers: { 'api-subscription-key': config.sarvamKey }, body: form };
+          options = hear('transcribe');
         }
       }
       await consumeQuota(token, config, fetchImpl);
@@ -111,7 +117,21 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
         return reply(200, { audio: data.audios[0] });
       }
       if (typeof data.transcript !== 'string') throw new HttpError(502, 'Invalid transcription response.');
-      return reply(200, { text: data.transcript.slice(0, 2000), confidence: 0 });
+      const heard = data.transcript.slice(0, 2000);
+      const language = typeof data.language_code === 'string' && /^[a-z]{2,3}-IN$/.test(data.language_code) ? data.language_code : 'en-IN';
+      // The learner spoke their own language: hand back the English, so the coach
+      // works in English only, and keep the original to show them. English speech
+      // is never sent through 'translate', which could tidy away their mistakes.
+      if (language !== 'en-IN' && mostlyNativeScript(heard)) {
+        try {
+          const english = await upstream(providerUrl, hear('translate'), 1000000);
+          if (typeof english.transcript === 'string' && english.transcript.trim() && !mostlyNativeScript(english.transcript))
+            return reply(200, { text: english.transcript.slice(0, 2000), confidence: 0, language, original: heard.slice(0, 600) });
+        } catch {
+          // Fall through with what was heard; the coach still answers in English.
+        }
+      }
+      return reply(200, { text: heard, confidence: 0, language });
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500;
       // Never log tokens, provider responses, request bodies, emails or conversations.
