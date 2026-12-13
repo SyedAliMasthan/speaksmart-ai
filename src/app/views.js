@@ -2,7 +2,7 @@
 // content). No React and no network here, so it can be unit tested.
 import { LEVELS, GOALS, SCENARIOS, scenarioById, recommendedScenario } from "../../shared/coach.js";
 import { DEFAULT_SETUP, SETUP_OPTIONS, TODAY, REPORT, PRACTICE, PROGRESS } from "./sample.js";
-import { daysBetween, dueReviews, historyFrom, lastLevelCheck, mastery, paceTrend, patternList, today as todayKey, weeklyNote } from "../../shared/learning.js";
+import { daysBetween, dueReviews, historyFrom, lastLevelCheck, learningPath, mastery, paceTrend, patternList, pointsFrom, today as todayKey, warmupCards, weeklyNote } from "../../shared/learning.js";
 
 export const LEVEL_MAP = Object.fromEntries(SETUP_OPTIONS.level.map((label, i) => [label, LEVELS[i]]));
 export const GOAL_MAP = Object.fromEntries(SETUP_OPTIONS.goal.map((label, i) => [label, GOALS[i]]));
@@ -84,6 +84,12 @@ export function liveViews(overview) {
   const due = dueReviews(map)[0] || null;
   const levelCheck = lastLevelCheck(history);
   const pace = paceTrend(history);
+  const steps = profile?.level ? learningPath(profile.level, overview.focus?.id, map) : [];
+  const path = steps.length
+    ? { level: levelLabel(profile.level), steps, practised: steps.filter((step) => step.state !== "new").length, total: steps.length }
+    : null;
+  const points = pointsFrom(history);
+  const cards = warmupCards(overview.focus?.id);
 
   return {
     capabilities: overview.capabilities,
@@ -100,6 +106,11 @@ export function liveViews(overview) {
         last: levelCheck ? { level: levelLabel(levelCheck.level), when: whenLabel(`${levelCheck.day}T12:00:00Z`) } : null,
       },
       warmupCount: Math.min(recentFixes.length, 3),
+      points,
+      path,
+      // See the pattern and say it before the call. Suggested for the first
+      // level, where starting cold is hardest; offered to everyone.
+      warmup: cards.length ? { cards, suggested: profile?.level === LEVELS[0] } : null,
       lastReport: latest
         ? { id: latest.id, label: `${whenLabel(latest.completed_at || latest.created_at)}'s report`, text: `${plural(correctionsOf(latest).length, "thing")} to fix` }
         : null,
@@ -123,6 +134,8 @@ export function liveViews(overview) {
       ],
       week,
       score: null,
+      points,
+      path,
       weekly: weeklyNote(history).map((line) => line.text),
       patterns: patternList(map).map((entry) => ({ name: entry.name, right: entry.right, total: entry.right + entry.wrong, status: entry.status })),
       pace: pace.length
@@ -158,6 +171,8 @@ export function reportView(session) {
   };
 }
 
+const SAMPLE_STEPS = learningPath(LEVELS[1], "bc-experience", {}).map((step, i) => ({ ...step, state: i < 2 ? "strong" : i < 4 ? "practised" : "new" }));
+const SAMPLE_PATH = { level: levelLabel(LEVELS[1]), steps: SAMPLE_STEPS, practised: 4, total: SAMPLE_STEPS.length };
 export const SAMPLE_VIEWS = {
   capabilities: { chat: false, voice: false, pronunciation: false },
   today: {
@@ -168,6 +183,9 @@ export const SAMPLE_VIEWS = {
     review: { name: "Simple past with a finished time" },
     levelCheck: { due: true, last: null },
     warmupCount: TODAY.warmupCount,
+    points: 140,
+    path: SAMPLE_PATH,
+    warmup: { cards: warmupCards("bc-experience"), suggested: false },
     lastReport: { id: "sample", label: "Yesterday's report", text: TODAY.lastReport },
     allowance: { left: TODAY.freeMinutesLeft, perDay: TODAY.freeMinutesPerDay },
   },
@@ -182,6 +200,8 @@ export const SAMPLE_VIEWS = {
     stats: PROGRESS.stats,
     week: PROGRESS.week,
     score: PROGRESS.score,
+    points: 140,
+    path: SAMPLE_PATH,
     weekly: ["Simple past with a finished time: right 4 of 10 last week, 8 of 10 this week."],
     patterns: [
       { name: "Simple past with a finished time", right: 12, total: 20, status: "improving" },

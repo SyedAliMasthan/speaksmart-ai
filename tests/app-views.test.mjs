@@ -142,3 +142,31 @@ test("a level-check report shows the level in the learner's own words", () => {
   assert.equal(view.selfCorrected, 2);
   assert.equal(view.speaking.words_per_minute, 100);
 });
+
+test("Today and Progress carry the path, points and warm-up", async () => {
+  const { liveViews, SAMPLE_VIEWS, LEVEL_MAP } = await import("../src/app/views.js");
+  const overview = {
+    profile: { native_language: "Tamil", level: LEVEL_MAP.Beginner, goal: "Everyday conversation" },
+    focus: { id: "gs-routine", title: "Your daily routine", aim: "x" },
+    capabilities: { chat: true, voice: true, pronunciation: true },
+    sessions: [
+      { id: "a", scenario_id: "daily", status: "completed", created_at: new Date().toISOString(), completed_at: new Date().toISOString(), duration_seconds: 300,
+        report: { summary: "x", corrections: [], self_corrected: 1, patterns: { wrong: { "habit-continuous": 1 }, right: { "third-person-s": 2 } } } },
+    ],
+  };
+  const views = liveViews(overview);
+  assert.equal(views.today.points, 10 + 4 + 5);
+  assert.equal(views.progress.points, views.today.points);
+  assert.equal(views.today.path.total, 8);
+  assert.equal(views.today.path.level, "Beginner");
+  assert.ok(views.today.path.practised >= 1);
+  assert.equal(views.today.path.steps.filter((step) => step.today).length, 1);
+  assert.equal(views.today.warmup.suggested, true, "the first level is taken to the warm-up first");
+  assert.equal(views.today.warmup.cards.length, 3);
+  const later = liveViews({ ...overview, profile: { ...overview.profile, level: LEVEL_MAP.Comfortable } });
+  assert.equal(later.today.warmup.suggested, false);
+  const none = liveViews({ ...overview, focus: null, sessions: [] });
+  assert.equal(none.today.warmup, null);
+  assert.equal(none.today.points, 0);
+  assert.ok(SAMPLE_VIEWS.today.path.steps.length === 8 && SAMPLE_VIEWS.today.warmup.cards.length > 0);
+});

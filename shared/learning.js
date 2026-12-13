@@ -3,7 +3,7 @@
 // its own evidence, and the mastery map, the review schedule, the weekly note
 // and the speaking measures are all recomputed from those reports. So there is
 // one source of truth and nothing to migrate.
-import { COMMON_MISTAKES, patternName } from "./tutor.js";
+import { COMMON_MISTAKES, SYLLABUS, mistakeById, patternName } from "./tutor.js";
 
 const KNOWN = new Set(COMMON_MISTAKES.map((mistake) => mistake.id));
 const DAY = 86400000;
@@ -259,4 +259,58 @@ export function mostlyNativeScript(value) {
   if (letters.length < 2) return false;
   const native = letters.filter((ch) => /[\u0600-\u06FF\u0900-\u0DFF]/.test(ch)).length;
   return native / letters.length >= 0.3;
+}
+
+// The learner's path: the topics of their level, in order, and how each one
+// stands. A topic counts as practised once any of its patterns has turned up in
+// a finished call, and as strong when every pattern met so far is under control.
+export function learningPath(level, todayId, map = {}) {
+  return SYLLABUS.filter((item) => item.level === level).map((item) => {
+    const met = item.watch.map((id) => map[id]).filter(Boolean);
+    const strong = met.length > 0 && met.every((entry) => entry.status === "strong" || entry.status === "mastered");
+    return {
+      id: item.id,
+      title: item.title,
+      today: item.id === todayId,
+      state: strong ? "strong" : met.length ? "practised" : "new",
+    };
+  });
+}
+
+// Points, worked out from finished calls like everything else: 10 for a call,
+// 2 for each time a pattern was used correctly, 5 for fixing a sentence after a
+// hint, 3 for a repeated sentence that sounded clear. Showing up and getting
+// things right are rewarded; mistakes never cost anything.
+export const POINTS = { call: 10, right: 2, fixed: 5, clear: 3 };
+export function pointsFrom(history) {
+  let total = 0;
+  for (const { evidence, report } of Array.isArray(history) ? history : []) {
+    const right = Object.values(evidence?.right || {}).reduce((sum, count) => sum + (Number(count) || 0), 0);
+    const fixed = Number(report?.self_corrected) || 0;
+    const clear = (Array.isArray(report?.repeats) ? report.repeats : []).filter((item) => item?.score >= 8).length;
+    total += POINTS.call + POINTS.right * Math.min(right, 20) + POINTS.fixed * Math.min(fixed, 5) + POINTS.clear * Math.min(clear, 5);
+  }
+  return total;
+}
+
+// The warm-up before a call: for today's topic, the sentences to see and say
+// first. Each card is a pattern from the guide: its rule, the usual wrong
+// sentence, and the right one to say aloud.
+export function warmupCards(focusId, limit = 3) {
+  const item = SYLLABUS.find((entry) => entry.id === focusId);
+  return (item?.watch || [])
+    .map((id) => mistakeById(id))
+    .filter(Boolean)
+    .slice(0, limit)
+    .map((mistake) => ({ id: mistake.id, name: patternName(mistake.id), rule: mistake.rule, wrong: mistake.wrong, right: mistake.right }));
+}
+
+// Did the learner say the model sentence? Most of its words must be in what was
+// heard; speech-to-text slips on a word or two should not fail a good attempt.
+export function saidIt(heard, target) {
+  const words = (value) => String(value || "").toLowerCase().replace(/['’]/g, "").match(/[a-z0-9]+/g) || [];
+  const want = words(target);
+  if (!want.length) return false;
+  const got = new Set(words(heard));
+  return want.filter((word) => got.has(word)).length / want.length >= 0.75;
 }

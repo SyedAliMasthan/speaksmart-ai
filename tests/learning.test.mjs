@@ -107,3 +107,48 @@ test("Lia speaks slower to a slow speaker and at normal speed to a fluent one", 
   assert.equal(liaPace({ wordsPerMinute: 170, level, setting: "slow" }), 0.8);
   assert.equal(liaPace({ wordsPerMinute: 60, level, setting: "normal" }), 1);
 });
+
+test("the path lists the level's topics and how each stands", async () => {
+  const { learningPath } = await import("../shared/learning.js");
+  const map = { "habit-continuous": { status: "learning" }, "third-person-s": { status: "strong" }, "myself-intro": { status: "mastered" }, "missing-article": { status: "strong" } };
+  const path = learningPath("Getting started", "gs-routine", map);
+  assert.equal(path.length, 8);
+  assert.deepEqual(path.slice(0, 3).map((step) => [step.id, step.state, step.today]), [
+    ["gs-introduce", "strong", false],
+    ["gs-routine", "practised", true],
+    ["gs-family", "strong", false],
+  ]);
+  assert.ok(path.slice(4).some((step) => step.state === "new"));
+  assert.deepEqual(learningPath("No such level", null, map), []);
+  assert.ok(learningPath("Building confidence", null).every((step) => step.state === "new" && !step.today));
+});
+
+test("points reward showing up and getting it right, and mistakes cost nothing", async () => {
+  const { pointsFrom } = await import("../shared/learning.js");
+  assert.equal(pointsFrom([]), 0);
+  assert.equal(pointsFrom(null), 0);
+  const call = (right, wrong, report = {}) => ({ day: "2026-12-01", evidence: { right, wrong }, report });
+  assert.equal(pointsFrom([call({}, {})]), 10);
+  assert.equal(pointsFrom([call({}, { "third-person-s": 9 })]), 10, "mistakes do not reduce points");
+  assert.equal(pointsFrom([call({ "third-person-s": 2, "discuss-about": 1 }, {}, { self_corrected: 1, repeats: [{ score: 9 }, { score: 6 }] })]), 10 + 6 + 5 + 3);
+  assert.equal(pointsFrom([call({ a: 500 }, {}, { self_corrected: 99 })]), 10 + 40 + 25, "one call cannot be worth a fortune");
+});
+
+test("the warm-up shows today's patterns as rule, wrong sentence and right sentence", async () => {
+  const { warmupCards } = await import("../shared/learning.js");
+  const cards = warmupCards("gs-routine");
+  assert.deepEqual(cards.map((card) => card.id), ["habit-continuous", "third-person-s", "time-prepositions"]);
+  for (const card of cards) assert.ok(card.name && card.rule && card.wrong && card.right && card.wrong !== card.right, card.id);
+  assert.equal(warmupCards("gs-routine", 2).length, 2);
+  assert.deepEqual(warmupCards("nothing"), []);
+});
+
+test("saying the model sentence is recognised despite small hearing slips", async () => {
+  const { saidIt } = await import("../shared/learning.js");
+  const target = "I go to the office by bus every day.";
+  assert.ok(saidIt("i go to the office by bus every day", target));
+  assert.ok(saidIt("I go to the office by bus everyday", target), "one word heard differently");
+  assert.ok(!saidIt("i am going to office daily by bus", target));
+  assert.ok(!saidIt("", target));
+  assert.ok(!saidIt("anything", ""));
+});

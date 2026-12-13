@@ -330,3 +330,12 @@ button.scenario { text-align: left; font-family: inherit; }
 .link.danger { color: var(--wrong); }
 .btn.danger { background: var(--danger); }
 .btn.danger:hover { background: #a82740; }
+
+/* Learning path: one dot per topic. */
+.path { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.step { width: 18px; height: 18px; border-radius: 50%; flex: none; background: var(--surface); border: 2px solid var(--line-strong); box-sizing: border-box; }
+.step.practised { background: var(--primary-tint); border-color: var(--primary); }
+.step.strong { background: var(--primary); border-color: var(--primary); }
+.step.today { box-shadow: 0 0 0 3px var(--warn-tint), 0 0 0 5px var(--warn); }
+/* Warm-up card: the usual wrong sentence, shown struck through. */
+.wrong-line { font-size: 16px; color: var(--muted); text-decoration: line-through; }

@@ -120,7 +120,7 @@ export function Welcome() {
 }
 
 // Starts a call for a scenario, then opens the call screen for the new session.
-function useStartCall() {
+export function useStartCall() {
   const { startCall } = useAppData();
   const navigate = useNavigate();
   const [starting, setStarting] = useState("");
@@ -149,7 +149,10 @@ export function Today() {
       <main className="screen">
         <div className="row between">
           <h1 className="h1">{today.heading}</h1>
-          {today.streakDays && <span className="pill">{today.streakDays}-day streak</span>}
+          <span className="wrap" style={{ justifyContent: "flex-end" }}>
+            <span className="pill">{today.streakDays ? `${today.streakDays}-day streak` : "Start your streak today"}</span>
+            {today.points > 0 && <span className="pill word">{today.points} points</span>}
+          </span>
         </div>
         <section className="card hero" aria-label="Today's call">
           <Orb size={64} variant="inverse" />
@@ -166,10 +169,30 @@ export function Today() {
               {today.review && <span className="focus-aim">Lia starts with a quick review: {today.review.name}.</span>}
             </div>
           )}
-          <button type="button" className="btn light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
-            {starting ? "Starting" : "Start call"}
-          </button>
+          {today.warmup?.suggested ? (
+            <>
+              <Link className="btn light" to="/warmup">Warm up, then call</Link>
+              <button type="button" className="link on-night light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
+                {starting ? "Starting" : "Skip the warm-up"}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn light" onClick={() => start(today.scenario.id)} disabled={!!starting}>
+                {starting ? "Starting" : "Start call"}
+              </button>
+              {today.warmup && <Link className="link on-night light" to="/warmup">Warm up first: see today's pattern and say it</Link>}
+            </>
+          )}
         </section>
+        {today.path && (
+          <section className="card" aria-label="Your path">
+            <div className="eyebrow">Your path · {today.path.level}</div>
+            <div className="card-title">{today.path.practised} of {today.path.total} topics practised</div>
+            <PathDots steps={today.path.steps} />
+            <Link className="link" to="/progress">See your path</Link>
+          </section>
+        )}
         {error && <p role="alert" className="notice bad">{error}</p>}
         {today.levelCheck?.due && (
           <section className="card">
@@ -188,11 +211,11 @@ export function Today() {
         )}
         {today.warmupCount > 0 && (
           <section className="card">
-            <div className="eyebrow">Warm-up · 2 minutes</div>
+            <div className="eyebrow">Earlier fixes · 2 minutes</div>
             <div className="card-title">
               Say {today.warmupCount} corrected sentence{today.warmupCount === 1 ? "" : "s"} again
             </div>
-            <Link className="link" to="/practice">Start warm-up</Link>
+            <Link className="link" to="/practice">Practise them</Link>
           </section>
         )}
         {today.lastReport && (
@@ -210,6 +233,18 @@ export function Today() {
       </main>
       <Tabs />
     </>
+  );
+}
+
+const STEP_LABEL = { strong: "Strong", practised: "Practised", new: "Not started" };
+// One dot for each topic on the learner's path; today's has a ring.
+function PathDots({ steps }) {
+  return (
+    <div className="path" role="img" aria-label={steps.map((step) => `${step.title}: ${step.today ? "today, " : ""}${STEP_LABEL[step.state]}`).join("; ")}>
+      {steps.map((step) => (
+        <span key={step.id} className={`step ${step.state} ${step.today ? "today" : ""}`} title={step.title} />
+      ))}
+    </div>
   );
 }
 
@@ -814,6 +849,36 @@ export function Progress() {
             ))}
           </div>
         </section>
+        {progress.path && (
+          <>
+            <h2 className="h2">Your path · {progress.path.level}</h2>
+            <div className="list">
+              {progress.path.steps.map((step, i) => (
+                <div key={step.id} className="row between">
+                  <span className="row" style={{ gap: 12 }}>
+                    <span className={`step ${step.state} ${step.today ? "today" : ""}`} aria-hidden="true" />
+                    <span className="item-title">{i + 1}. {step.title}</span>
+                  </span>
+                  <span className="small muted">{step.today ? "Today" : STEP_LABEL[step.state]}</span>
+                </div>
+              ))}
+            </div>
+            <p className="small muted">
+              A topic is practised once you have used its patterns in a call, and strong when you get them right. Today's topic changes each day.
+            </p>
+          </>
+        )}
+        {progress.points > 0 && (
+          <section className="card" style={{ gap: 4 }}>
+            <div className="label" style={{ fontSize: 15, fontWeight: 800 }}>Points</div>
+            <div className="trend">
+              <b>{progress.points}</b>
+            </div>
+            <p className="small muted">
+              10 for every call, 2 each time you use a pattern correctly, 5 when you fix a sentence yourself, 3 for a repeat that sounds clear. Mistakes never cost points.
+            </p>
+          </section>
+        )}
         {progress.score && (
           <section className="card" style={{ gap: 4 }}>
             <div className="label" style={{ fontSize: 15, fontWeight: 800 }}>Say-it-again score</div>
