@@ -304,7 +304,8 @@ function SampleCall() {
 const CALL_STATUS = {
   loading: "Connecting",
   ready: "Your turn",
-  recording: "Lia is listening",
+  starting: "Getting the microphone ready",
+  recording: "Lia is listening. Speak now",
   transcribing: "Working out what you said",
   thinking: "Lia is thinking",
   speaking: "Lia is speaking",
@@ -343,7 +344,7 @@ function LiveCall({ sessionId }) {
   const lastLia = [...transcript].reverse().find((turn) => turn.role === "assistant");
   const lastYou = [...transcript].reverse().find((turn) => turn.role === "user");
   const answers = session?.revision || 0;
-  const waiting = ["thinking", "transcribing", "saving", "loading"].includes(state);
+  const waiting = ["starting", "thinking", "transcribing", "saving", "loading"].includes(state);
   const recording = state === "recording";
   const openingPending = !spokeOpening.current && answers === 0 && state === "ready";
 

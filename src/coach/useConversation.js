@@ -177,7 +177,10 @@ export default function useConversation(sessionId, options = {}) {
       return;
     busy.current = true;
     setError("");
-    setState("recording");
+    // The microphone takes a moment to switch on (longer on some phones). The
+    // screen says "listening" only once it really is, so the learner does not
+    // start speaking into a microphone that is not on yet and lose their first words.
+    setState("starting");
     const controller = new AbortController();
     active.current = controller;
     try {
@@ -186,6 +189,7 @@ export default function useConversation(sessionId, options = {}) {
         onLevel: setLevel,
       });
       recording.current = capture;
+      setState("recording");
       const blob = await capture.done;
       recording.current = null;
       if (controller.signal.aborted || !blob) return;
