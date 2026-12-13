@@ -49,7 +49,8 @@ export function historyFrom(sessions) {
     .filter((session) => session?.status === "completed" && session.report)
     .map((session) => ({
       day: dayOf(session.completed_at || session.created_at),
-      evidence: session.report.evidence || { wrong: {}, right: {} },
+      // `patterns` is this call's per-pattern count; older reports do not have it.
+      evidence: session.report.patterns || { wrong: {}, right: {} },
       report: session.report,
     }))
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));

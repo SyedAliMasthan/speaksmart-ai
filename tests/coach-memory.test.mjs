@@ -104,7 +104,8 @@ test("a learner with no memory, or an unreadable one, still starts a normal call
     await h.handle("/api/coach/start", { sessionId, scenarioId: "daily" }, h.context);
     const start = h.calls.find((call) => call.url.endsWith("/coach_start_session"));
     assert.equal(start.body.p_profile.memory, undefined);
-    assert.equal(start.body.p_opening, scenarioById("daily").opening);
+    assert.ok(start.body.p_opening.startsWith("Hi, I’m Lia. Today we practise "));
+    assert.ok(!start.body.p_opening.includes("Welcome back"));
   }
 });
 

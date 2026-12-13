@@ -113,8 +113,9 @@ test("every sentence is checked separately, charged once, and the fix is said fi
   assert.equal(h.calls.filter((call) => call.url.endsWith("/consume_ai_quota")).length, 1);
   assert.ok(models[0].body.messages[0].content.includes("do not correct the learner"));
   const saved = h.calls.find((call) => call.url.endsWith("/coach_append_turn")).body;
-  assert.equal(saved.p_reply, "A small fix. Say: “I went there yesterday.” That sounds good. What happened next?");
-  assert.equal(saved.p_correction.pattern, "past-finished-time");
+  // A known pattern gets a hint first, not the answer.
+  assert.equal(saved.p_reply, "Almost. Think about the tense. Try that sentence again.");
+  assert.deepEqual(saved.p_correction, { stage: "hint", hint: "Think about the tense.", category: "grammar", pattern: "past-finished-time" });
 });
 
 test("a correct sentence gets no correction, and a failed check never loses the turn", async () => {

@@ -59,12 +59,13 @@ test("the weekly note compares like with like", () => {
 
 test("finished calls become dated history, oldest first", () => {
   const history = historyFrom([
-    { status: "completed", completed_at: "2026-12-09T10:00:00Z", report: { evidence: { wrong: { [P]: 1 }, right: {} } } },
+    { status: "completed", completed_at: "2026-12-09T10:00:00Z", report: { patterns: { wrong: { [P]: 1 }, right: {} }, evidence: "Text-based AI feedback." } },
     { status: "active", created_at: "2026-12-09T11:00:00Z", report: null },
     { status: "completed", completed_at: "2026-12-01T10:00:00Z", report: {} },
   ]);
   assert.deepEqual(history.map((item) => item.day), ["2026-12-01", "2026-12-09"]);
   assert.deepEqual(history[0].evidence, { wrong: {}, right: {} });
+  assert.deepEqual(history[1].evidence, { wrong: { [P]: 1 }, right: {} });
 });
 
 test("pace, pauses and fillers use saved words and bounded timings", () => {
