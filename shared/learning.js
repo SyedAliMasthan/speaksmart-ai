@@ -38,7 +38,7 @@ export function evidenceFromTranscript(transcript) {
     }
     if (mark.self_corrected) bump(right, mark.self_corrected);
     if (mark.good) bump(right, mark.good);
-    if (mark.pattern && (mark.corrected || mark.stage === "hint") && !mark.retry) bump(wrong, mark.pattern);
+    if (mark.pattern && (mark.corrected || mark.stage === "hint") && !mark.retry && !mark.asked) bump(wrong, mark.pattern);
   }
   return { wrong, right };
 }
