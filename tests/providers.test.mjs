@@ -59,7 +59,7 @@ test("an OpenRouter key takes over, on the same models, with privacy-safe routin
   assert.ok(sent.every((call) => call.url === "https://openrouter.ai/api/v1/chat/completions" && call.auth === "Bearer router-secret"));
   assert.deepEqual(sent.map((call) => call.body.model).sort(), ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
   for (const call of sent) {
-    assert.deepEqual(call.body.provider, { data_collection: "deny", require_parameters: true });
+    assert.deepEqual(call.body.provider, { data_collection: "deny", require_parameters: true, sort: "throughput" });
     assert.equal(call.body.reasoning_effort, "low");
     assert.deepEqual(call.body.response_format, { type: "json_object" });
   }

@@ -381,7 +381,9 @@ export function createCoachService(config, fetchImpl) {
     config.openrouterKey && {
       url: "https://openrouter.ai/api/v1/chat/completions",
       key: config.openrouterKey,
-      extra: { provider: { data_collection: "deny", require_parameters: true } },
+      // Fastest host first: on a voice call a second saved matters more than
+      // the price, which measured at well under a rupee a call either way.
+      extra: { provider: { data_collection: "deny", require_parameters: true, sort: "throughput" } },
     },
     config.groqKey && { url: "https://api.groq.com/openai/v1/chat/completions", key: config.groqKey, extra: {} },
   ].filter(Boolean);
