@@ -372,20 +372,35 @@ export function createCoachService(config, fetchImpl) {
   }
   const coachModel = config.coachModel || "openai/gpt-oss-120b";
   const checkModel = config.checkModel || coachModel;
-  // One request to one model. Throws HttpError; `retryable` marks the failures
-  // another model may be able to serve (busy, over its allowance, bad output).
-  async function ask(name, messages, maxTokens, temperature) {
+  // Where the models run. Both services take the same request and offer the
+  // same models, so the first one with a key is used and the next is the backup.
+  // OpenRouter passes the request to a company that runs the model: only ones
+  // that do not keep or train on what learners say, and that honour every
+  // setting sent (JSON answers, low thinking effort).
+  const providers = [
+    config.openrouterKey && {
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      key: config.openrouterKey,
+      extra: { provider: { data_collection: "deny", require_parameters: true } },
+    },
+    config.groqKey && { url: "https://api.groq.com/openai/v1/chat/completions", key: config.groqKey, extra: {} },
+  ].filter(Boolean);
+  // One request to one model at one service. Throws HttpError; `retryable` marks
+  // the failures another model or service may be able to serve (busy, over its
+  // allowance, out of credit, bad output).
+  async function ask(provider, name, messages, maxTokens, temperature) {
     let response;
     try {
       response = await fetchImpl(
-        "https://api.groq.com/openai/v1/chat/completions",
+        provider.url,
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${config.groqKey}`,
+            Authorization: `Bearer ${provider.key}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
+            ...provider.extra,
             model: name,
             messages,
             temperature,
@@ -417,7 +432,8 @@ export function createCoachService(config, fetchImpl) {
       throw Object.assign(new HttpError(502, "The coach returned an incomplete answer. Please retry."), { retryable: true });
     }
   }
-  // Asks `use` first and, if that model cannot answer, the other one once.
+  // Asks `use` at the first service; if that cannot answer, the same model at
+  // the backup service, then the other model. At most three tries.
   const saveMemory = (token, user, memory) =>
     db(token, "coach_memory?on_conflict=user_id", {
       method: "POST",
@@ -425,16 +441,22 @@ export function createCoachService(config, fetchImpl) {
       prefer: "resolution=merge-duplicates,return=representation",
     });
   async function model(token, messages, maxTokens = 900, { charge = true, temperature = 0.5, use = coachModel } = {}) {
-    if (!config.groqKey)
+    if (!providers.length)
       throw new HttpError(503, "The AI coach is temporarily unavailable.");
     if (charge) await consumeQuota(token, config, fetchImpl);
     const other = use === coachModel ? checkModel : coachModel;
-    try {
-      return await ask(use, messages, maxTokens, temperature);
-    } catch (error) {
-      if (!error.retryable || other === use) throw error;
-      return ask(other, messages, maxTokens, temperature);
+    const tries = providers.map((provider) => [provider, use]);
+    if (other !== use) tries.push([providers[0], other]);
+    let failure;
+    for (const [provider, name] of tries.slice(0, 3)) {
+      try {
+        return await ask(provider, name, messages, maxTokens, temperature);
+      } catch (error) {
+        if (!error.retryable) throw error;
+        failure = error;
+      }
     }
+    throw failure;
   }
   return async function handle(path, body, { token, user }) {
     if (path === "/api/coach/profile") {
@@ -466,7 +488,7 @@ export function createCoachService(config, fetchImpl) {
         sessions,
         legacySessions,
         capabilities: {
-          chat: !!config.groqKey,
+          chat: providers.length > 0,
           voice: !!config.sarvamKey,
           pronunciation: !!(config.azureKey && config.azureRegion),
         },
@@ -598,7 +620,7 @@ export function createCoachService(config, fetchImpl) {
             ? Math.max(session.duration_seconds, Math.min(body.durationSeconds, 3600))
             : session.duration_seconds,
         });
-      if (!config.groqKey) throw new HttpError(503, "The AI coach is temporarily unavailable.");
+      if (!providers.length) throw new HttpError(503, "The AI coach is temporarily unavailable.");
       // One turn is charged once, whatever it needs.
       await consumeQuota(token, config, fetchImpl);
       const runCheck = () =>
