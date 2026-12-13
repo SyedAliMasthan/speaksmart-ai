@@ -25,6 +25,20 @@ export default function useConversation(sessionId, options = {}) {
   // Pronunciation of sentences said again after a hint, by turn. Kept in state
   // for the screen and in a ref for the final report.
   const [scores, setScores] = useState({});
+  // Hands-free: true after Lia listened by herself and nobody spoke, so the
+  // screen can say "tap Speak when you are ready" instead of listening forever.
+  const [idle, setIdle] = useState(false);
+  // Hands-free calls: once Lia has finished speaking she listens by herself, so
+  // the learner talks back as in a real call instead of pressing a button each
+  // turn. Skipped if anything else happened meanwhile (stop, end, a new action).
+  function listenNext(controller) {
+    if (!settings.current.handsFree || controller.signal.aborted) return;
+    setTimeout(() => {
+      if (active.current !== controller || busy.current || recording.current) return;
+      if (!settings.current.handsFree || current.current?.status !== "active") return;
+      listen(true);
+    }, 350);
+  }
   const scored = useRef(new Map());
   const scoring = useRef(false);
   // Runs beside the conversation and never holds it up: if the phone cannot
@@ -127,6 +141,7 @@ export default function useConversation(sessionId, options = {}) {
     )
       return;
     busy.current = true;
+    let spoke = false;
     setError("");
     setState("thinking");
     const controller = new AbortController();
@@ -158,7 +173,10 @@ export default function useConversation(sessionId, options = {}) {
       if (timing || voice) speech.current.push({ turnId: pendingTurn.current.turnId, ...(timing || {}) });
       pendingTurn.current = null;
       setDraft("");
-      if (voice) await speakText(value.transcript.at(-1).content, controller);
+      if (voice) {
+        await speakText(value.transcript.at(-1).content, controller);
+        spoke = true;
+      }
     } catch (e) {
       if (!controller.signal.aborted) setError(e.message);
     } finally {
@@ -167,8 +185,10 @@ export default function useConversation(sessionId, options = {}) {
         setState("ready");
       }
     }
+    if (spoke) listenNext(controller);
   }
-  async function listen() {
+  // auto is true only when the app starts listening by itself (hands-free).
+  async function listen(auto) {
     if (recording.current) {
       recording.current.stop();
       return;
@@ -181,18 +201,27 @@ export default function useConversation(sessionId, options = {}) {
     // screen says "listening" only once it really is, so the learner does not
     // start speaking into a microphone that is not on yet and lose their first words.
     setState("starting");
+    setIdle(false);
     const controller = new AbortController();
     active.current = controller;
     try {
       const capture = await record({
         signal: controller.signal,
         onLevel: setLevel,
+        // Listening that the learner did not ask for gives up after 9 quiet seconds.
+        idleMs: auto === true ? 9000 : 0,
       });
       recording.current = capture;
       setState("recording");
       const blob = await capture.done;
       recording.current = null;
       if (controller.signal.aborted || !blob) return;
+      if (blob.silent) {
+        busy.current = false;
+        setIdle(true);
+        setState("ready");
+        return;
+      }
       if (blob.size > 1536 * 1024)
         throw new Error("That recording was too long. Try a shorter answer.");
       setState("transcribing");
@@ -229,9 +258,11 @@ export default function useConversation(sessionId, options = {}) {
     const controller = new AbortController();
     active.current = controller;
     busy.current = true;
+    let spoke = false;
     setError("");
     try {
       await speakText(text, controller);
+      spoke = true;
     } catch (e) {
       if (!controller.signal.aborted) setError(e.message);
     } finally {
@@ -242,6 +273,7 @@ export default function useConversation(sessionId, options = {}) {
         );
       }
     }
+    if (spoke) listenNext(controller);
   }
   async function complete() {
     if (busy.current || !current.current) return;
@@ -287,6 +319,7 @@ export default function useConversation(sessionId, options = {}) {
     seconds,
     level,
     scores,
+    idle,
     send,
     listen,
     repeat,

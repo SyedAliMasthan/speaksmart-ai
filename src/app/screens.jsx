@@ -319,7 +319,28 @@ function LiveCall({ sessionId }) {
   const { refresh, views, setup, voiceSpeed } = useAppData();
   // Lia's speed for each reply: from how fast the learner has spoken in this
   // call so far, else in their recent calls, else from their level.
+  const [typing, setTyping] = useState(false);
+  // Hands-free is the normal way to talk: Lia listens after she speaks. It can
+  // be turned off for a noisy place, and the choice is remembered.
+  const [handsFree, setHandsFree] = useState(() => {
+    try {
+      return localStorage.getItem("speaksmart.hands-free") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const toggleHandsFree = () => {
+    setHandsFree((value) => {
+      try {
+        localStorage.setItem("speaksmart.hands-free", value ? "off" : "on");
+      } catch {
+        // Not remembered; still works for this call.
+      }
+      return !value;
+    });
+  };
   const call = useConversation(sessionId, {
+    handsFree: handsFree && !typing,
     score: !!views?.capabilities?.pronunciation,
     pace: (transcript, speech) =>
       liaPace({
@@ -328,7 +349,6 @@ function LiveCall({ sessionId }) {
         setting: voiceSpeed,
       }),
   });
-  const [typing, setTyping] = useState(false);
   const spokeOpening = useRef(false);
   const { session, state } = call;
 
@@ -373,12 +393,12 @@ function LiveCall({ sessionId }) {
     <CallFrame
       title={session?.profile?.mode === "level" ? "Level check" : session?.profile?.focus?.title ? `Focus: ${session.profile.focus.title}` : "Call with Lia"}
       seconds={call.seconds}
-      status={CALL_STATUS[state] || "Your turn"}
+      status={state === "ready" && call.idle ? "Tap Speak when you are ready" : CALL_STATUS[state] || "Your turn"}
       live={recording || state === "speaking"}
       controls={
         <>
           <button type="button" className="call-btn primary" aria-pressed={recording} onClick={speak} disabled={waiting || state === "speaking"}>
-            {recording ? "Stop" : openingPending ? "Hear Lia" : "Speak"}
+            {recording ? "Done" : openingPending ? "Hear Lia" : "Speak"}
           </button>
           <button type="button" className="call-btn" aria-pressed={typing} onClick={() => setTyping((value) => !value)} disabled={waiting}>
             Type instead
@@ -462,6 +482,14 @@ function LiveCall({ sessionId }) {
         </div>
       )}
       {call.error && <p role="alert" className="notice bad on-night">{call.error}</p>}
+      {!typing && (
+        <p className="small" style={{ color: "var(--night-muted)", textAlign: "center" }}>
+          {handsFree ? "Hands-free: Lia listens when she finishes speaking. " : "Hands-free is off: tap Speak for each answer. "}
+          <button type="button" className="link on-night light" onClick={toggleHandsFree} aria-pressed={handsFree}>
+            {handsFree ? "Turn off" : "Turn on"}
+          </button>
+        </p>
+      )}
       {answers < 2 && state === "ready" && !call.error && (
         <p className="small" style={{ color: "var(--night-muted)", textAlign: "center" }}>
           Answer at least twice to get a report at the end.

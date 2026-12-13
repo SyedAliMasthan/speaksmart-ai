@@ -2,7 +2,10 @@
 export function supportedRecording() {
   return !!(navigator.mediaDevices?.getUserMedia && globalThis.MediaRecorder);
 }
-export async function record({ signal, onLevel = () => {} } = {}) {
+// idleMs: when set, a recording in which nobody has spoken for that long ends
+// by itself and comes back marked `silent`. Used when the app starts listening
+// without being asked, so it does not record an empty room for half a minute.
+export async function record({ signal, onLevel = () => {}, idleMs = 0 } = {}) {
   if (!supportedRecording())
     throw new Error(
       "Microphone recording is unavailable here. You can type your answer.",
@@ -45,6 +48,8 @@ export async function record({ signal, onLevel = () => {} } = {}) {
     let settled = false;
     let hasSpeech = false;
     let quietSince = 0;
+    let silent = false;
+    let startedAt = 0;
     // For pace and pauses: when the learner first and last made sound, and the
     // longest silence in between. Measured here because only the device hears it.
     let firstSpeech = 0;
@@ -66,6 +71,7 @@ export async function record({ signal, onLevel = () => {} } = {}) {
         else if (cancelled) resolve(null);
         else {
           const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+          blob.silent = silent;
           // Time from the first sound to the last, so waiting before speaking and
           // the silence that ends the recording do not count against the learner.
           blob.speech = firstSpeech && lastSpeech > firstSpeech
@@ -92,6 +98,7 @@ export async function record({ signal, onLevel = () => {} } = {}) {
     };
     recorder.onstop = () => finish();
     recorder.start();
+    startedAt = performance.now();
     timer = setTimeout(stop, 28000);
     const data = new Float32Array(analyser.fftSize);
     function tick() {
@@ -108,7 +115,12 @@ export async function record({ signal, onLevel = () => {} } = {}) {
         lastSpeech = now;
         hasSpeech = true;
         quietSince = 0;
-      } else if (hasSpeech) {
+      } else if (!hasSpeech) {
+        if (idleMs && performance.now() - startedAt > idleMs) {
+          silent = true;
+          return stop();
+        }
+      } else {
         if (!quietSince) quietSince = Date.now();
         // 2.5 s of silence ends the answer: long enough to think mid-sentence.
         if (Date.now() - quietSince > 2500) return stop();
