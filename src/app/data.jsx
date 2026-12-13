@@ -33,6 +33,15 @@ export function AppDataProvider({ children }) {
   const [sampleSetup, setSampleSetup] = useState(loadSampleSetup);
   const [redo, setRedo] = useState(false);
   const [sampleMemory, setSampleMemory] = useState(MEMORY);
+  // "auto" matches Lia's speed to the learner's; kept on the device.
+  const [voiceSpeed, setVoiceSpeedState] = useState(() => {
+    try {
+      const saved = localStorage.getItem("speaksmart.voice-speed");
+      return ["auto", "slow", "normal"].includes(saved) ? saved : "auto";
+    } catch {
+      return "auto";
+    }
+  });
 
   const refresh = useCallback(async () => {
     if (!LIVE) return;
@@ -124,9 +133,18 @@ export function AppDataProvider({ children }) {
       memory: LIVE ? overview?.memory || null : sampleMemory,
       forgetMemory,
       setMentionLastCall,
+      voiceSpeed,
+      setVoiceSpeed: (value) => {
+        setVoiceSpeedState(value);
+        try {
+          localStorage.setItem("speaksmart.voice-speed", value);
+        } catch {
+          // Kept for this visit only.
+        }
+      },
       views: LIVE ? (overview ? liveViews(overview) : null) : SAMPLE_VIEWS,
     };
-  }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo, sampleMemory]);
+  }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo, sampleMemory, voiceSpeed]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

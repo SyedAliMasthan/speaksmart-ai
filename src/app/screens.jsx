@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { SETUP_OPTIONS, SAMPLE_LINES } from "./sample";
 import { SAMPLE_REPORT, reportView, useAppData } from "./data";
+import { LEVEL_MAP } from "./views";
+import { liaPace, speakingMeasures } from "../../shared/learning.js";
 import { coach, request } from "../coach/api";
 import { playback, testTone, unlockAudio } from "../coach/voice";
 import useConversation from "../coach/useConversation";
@@ -313,8 +315,17 @@ const CALL_STATUS = {
 
 function LiveCall({ sessionId }) {
   const navigate = useNavigate();
-  const { refresh } = useAppData();
-  const call = useConversation(sessionId);
+  const { refresh, views, setup, voiceSpeed } = useAppData();
+  // Lia's speed for each reply: from how fast the learner has spoken in this
+  // call so far, else in their recent calls, else from their level.
+  const call = useConversation(sessionId, {
+    pace: (transcript, speech) =>
+      liaPace({
+        wordsPerMinute: speakingMeasures(transcript, speech)?.words_per_minute ?? views?.progress.pace?.now ?? null,
+        level: LEVEL_MAP[setup.level],
+        setting: voiceSpeed,
+      }),
+  });
   const [typing, setTyping] = useState(false);
   const spokeOpening = useRef(false);
   const { session, state } = call;
@@ -606,7 +617,7 @@ export function Report() {
 }
 
 export function Practice() {
-  const { views } = useAppData();
+  const { views, setup, voiceSpeed } = useAppData();
   const { practice } = views;
   const { start, starting, error: startError } = useStartCall();
   const [index, setIndex] = useState(0);
@@ -621,7 +632,8 @@ export function Practice() {
     setPlaying(true);
     setError("");
     try {
-      const { audio } = await request("voice/speak", { text: sentence.slice(0, 600), language: "en-IN" });
+      const pace = liaPace({ wordsPerMinute: views.progress.pace?.now ?? null, level: LEVEL_MAP[setup.level], setting: voiceSpeed });
+      const { audio } = await request("voice/speak", { text: sentence.slice(0, 600), language: "en-IN", pace });
       if ((await playback(audio).done) === "blocked") throw new Error("Audio could not play on this device.");
     } catch (failure) {
       setError(failure.message);
@@ -802,7 +814,9 @@ export function Progress() {
 }
 
 export function Profile() {
-  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, setMentionLastCall } = useAppData();
+  const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, setMentionLastCall, voiceSpeed, setVoiceSpeed } = useAppData();
+  const yourPace = views.progress.pace?.now ?? null;
+  const paceNow = liaPace({ wordsPerMinute: yourPace, level: LEVEL_MAP[setup.level], setting: voiceSpeed });
   const [switching, setSwitching] = useState(false);
   const toggleMention = async () => {
     setSwitching(true);
@@ -886,6 +900,25 @@ export function Profile() {
               <span className="muted" style={{ fontSize: 14, fontWeight: 700 }}>{progress.plan.upgrade}</span>
             </div>
           )}
+          <div className="stack" style={{ gap: 8 }} role="group" aria-label="Lia's speaking speed">
+            <span>
+              <span className="item-title">Lia's speaking speed</span>
+              <span className="item-sub">
+                {voiceSpeed === "auto"
+                  ? yourPace
+                    ? `Matched to you: you speak about ${yourPace} words a minute, so Lia speaks at ${Math.round(paceNow * 100)}% of normal speed.`
+                    : `Matched to you. Until Lia has heard you, she uses your level: ${Math.round(paceNow * 100)}% of normal speed.`
+                  : `Fixed at ${Math.round(paceNow * 100)}% of normal speed.`}
+              </span>
+            </span>
+            <div className="choices c3">
+              {[["auto", "Match me"], ["slow", "Slow"], ["normal", "Normal"]].map(([value, label]) => (
+                <button key={value} type="button" className="choice" aria-pressed={voiceSpeed === value} onClick={() => setVoiceSpeed(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div>
             <button type="button" className="link" onClick={checkSound}>Test sound</button>
             {sound && <span className="item-sub" role="status">{sound}</span>}

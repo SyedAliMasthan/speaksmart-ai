@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coach, request } from "./api";
 import { playback, record, toBase64 } from "./voice";
-export default function useConversation(sessionId) {
+// options.pace(transcript, speech) may return how fast Lia should speak (see
+// liaPace); it is asked afresh for every reply, so her speed follows the call.
+export default function useConversation(sessionId, options = {}) {
+  const settings = useRef(options);
+  settings.current = options;
   const [session, setSession] = useState(null);
   const [state, setState] = useState("loading");
   const [error, setError] = useState("");
@@ -70,7 +74,11 @@ export default function useConversation(sessionId) {
     setState("speaking");
     const { audio } = await request(
       "voice/speak",
-      { text: text.slice(0, 600), language: "en-IN" },
+      {
+        text: text.slice(0, 600),
+        language: "en-IN",
+        ...(settings.current.pace ? { pace: settings.current.pace(current.current?.transcript || [], speech.current) } : {}),
+      },
       controller.signal,
     );
     if (controller.signal.aborted) return;

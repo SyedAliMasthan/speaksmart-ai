@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueReviews, evidenceFromTranscript, historyFrom, mastery, patternList, speakingMeasures, weeklyNote } from "../shared/learning.js";
+import { dueReviews, evidenceFromTranscript, historyFrom, liaPace, mastery, patternList, speakingMeasures, weeklyNote } from "../shared/learning.js";
 
 const P = "past-finished-time";
 const Q = "discuss-about";
@@ -83,4 +83,27 @@ test("pace, pauses and fillers use saved words and bounded timings", () => {
   assert.deepEqual(measures, { answers: 2, words: 20, words_per_minute: 120, longest_pause_seconds: 1.2, fillers_per_100_words: 10 });
   assert.equal(speakingMeasures(transcript, []), null);
   assert.equal(speakingMeasures(transcript, "nonsense"), null);
+});
+
+test("Lia speaks slower to a slow speaker and at normal speed to a fluent one", () => {
+  const level = "Building confidence";
+  const slow = liaPace({ wordsPerMinute: 60, level });
+  const middle = liaPace({ wordsPerMinute: 110, level });
+  const fast = liaPace({ wordsPerMinute: 170, level });
+  assert.ok(slow < middle && middle < fast, `${slow} < ${middle} < ${fast}`);
+  assert.equal(slow, 0.82);
+  assert.equal(fast, 0.98);
+  // Never outside what sounds natural, whatever the measurement says.
+  for (const wpm of [-5, 0, 1, 400, 9999]) {
+    const pace = liaPace({ wordsPerMinute: wpm, level: "Comfortable speaking" });
+    assert.ok(pace >= 0.75 && pace <= 1.05, String(pace));
+  }
+  // Before she has heard the learner, the level decides.
+  assert.equal(liaPace({ level: "Getting started" }), 0.82);
+  assert.equal(liaPace({ level: "Comfortable speaking" }), 0.98);
+  assert.equal(liaPace({ wordsPerMinute: NaN, level: "nonsense" }), 0.9);
+  assert.equal(liaPace(), 0.9);
+  // The learner's own choice wins over the measurement.
+  assert.equal(liaPace({ wordsPerMinute: 170, level, setting: "slow" }), 0.8);
+  assert.equal(liaPace({ wordsPerMinute: 60, level, setting: "normal" }), 1);
 });

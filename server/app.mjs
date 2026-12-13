@@ -79,10 +79,13 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
         if (!config.sarvamKey) throw new HttpError(503, 'AI voice is temporarily unavailable.');
         if (!LANGUAGES.has(body.language || 'en-IN')) throw new HttpError(400, 'Unsupported language.');
         if (req.url === '/api/voice/speak') {
-          if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 400) throw new HttpError(400, 'Invalid speech text.');
+          if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 600) throw new HttpError(400, 'Invalid speech text.');
+          // The app asks for a speed matched to the learner; without one, slightly below natural.
+          if (body.pace !== undefined && (typeof body.pace !== 'number' || !(body.pace >= 0.7 && body.pace <= 1.2))) throw new HttpError(400, 'Invalid speaking speed.');
+          const pace = body.pace === undefined ? 0.95 : Math.round(body.pace * 100) / 100;
           providerUrl = 'https://api.sarvam.ai/text-to-speech';
           options = { method: 'POST', headers: { 'Content-Type': 'application/json', 'api-subscription-key': config.sarvamKey },
-            body: JSON.stringify({ inputs: [body.text], target_language_code: body.language || 'en-IN', speaker: 'priya', model: 'bulbul:v3', pace: 0.95 }) };
+            body: JSON.stringify({ inputs: [body.text], target_language_code: body.language || 'en-IN', speaker: 'priya', model: 'bulbul:v3', pace }) };
         } else {
           const type = typeof body.mimeType === 'string' ? body.mimeType.split(';')[0] : '';
           if (!AUDIO_TYPES.has(type) || typeof body.audio !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.audio) || body.audio.length % 4 !== 0) throw new HttpError(400, 'Invalid recording.');

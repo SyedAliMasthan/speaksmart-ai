@@ -195,3 +195,22 @@ export function lastLevelCheck(history) {
 
 export const today = () => dayOf(Date.now());
 export const daysBetween = (from, to) => dayNumber(to) - dayNumber(from);
+
+// How fast Lia speaks, as a multiple of the voice's natural speed. A good tutor
+// talks a little slower to a slow speaker and at normal speed to a fluent one.
+// There is nothing to train: the voice service takes a speed, and this picks it
+// from how fast the learner themself speaks.
+export const PACE_LIMITS = { min: 0.75, max: 1.05 };
+const LEVEL_PACE = { "Getting started": 0.82, "Building confidence": 0.9, "Comfortable speaking": 0.98 };
+export function liaPace({ wordsPerMinute = null, level = "", setting = "auto" } = {}) {
+  if (setting === "slow") return 0.8;
+  if (setting === "normal") return 1;
+  const base = LEVEL_PACE[level] ?? 0.9;
+  if (!Number.isFinite(wordsPerMinute) || wordsPerMinute <= 0) return base;
+  // 70 words a minute or slower -> 0.78; 150 or faster -> 1.02; a straight line between.
+  const matched = 0.78 + ((Math.min(Math.max(wordsPerMinute, 70), 150) - 70) * 0.24) / 80;
+  // Two parts the learner's own pace, one part their level, so a single rushed
+  // or halting answer does not swing her speed.
+  const pace = (matched * 2 + base) / 3;
+  return Math.round(Math.min(Math.max(pace, PACE_LIMITS.min), PACE_LIMITS.max) * 100) / 100;
+}

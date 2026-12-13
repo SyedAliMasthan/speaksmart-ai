@@ -86,3 +86,19 @@ test('every new coach route requires authentication before database or provider 
     assert.equal(r.response.status, 401); assert.equal(r.calls.length, 0);
   }
 });
+test('Lia speaks at the requested speed, within limits, and long corrections are accepted', async t => {
+  const said = calls => JSON.parse(calls.find(c => String(c.url).includes('text-to-speech')).options.body);
+  let r = await request(t, { path: '/api/voice/speak', body: { text: 'Hello there', pace: 0.82 }, providerBody: { audios: ['AAAA'] } });
+  assert.equal(r.response.status, 200); assert.equal(said(r.calls).pace, 0.82);
+  r = await request(t, { path: '/api/voice/speak', body: { text: 'Hello there' }, providerBody: { audios: ['AAAA'] } });
+  assert.equal(said(r.calls).pace, 0.95);
+  for (const pace of [0.2, 3, '0.9', null, NaN]) {
+    r = await request(t, { path: '/api/voice/speak', body: { text: 'Hello there', pace }, providerBody: { audios: ['AAAA'] } });
+    assert.equal(r.response.status, 400, `pace ${pace}`);
+    assert.ok(!r.calls.some(c => String(c.url).includes('text-to-speech')));
+  }
+  r = await request(t, { path: '/api/voice/speak', body: { text: 'x'.repeat(480) }, providerBody: { audios: ['AAAA'] } });
+  assert.equal(r.response.status, 200);
+  r = await request(t, { path: '/api/voice/speak', body: { text: 'x'.repeat(601) }, providerBody: { audios: ['AAAA'] } });
+  assert.equal(r.response.status, 400);
+});
