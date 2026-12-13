@@ -43,7 +43,7 @@ function safeReply(reply) {
 export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = console } = {}) {
   const flood = createLimiter({ limit: 600, now });
   const active = new Map();
-  const coach = createCoachService(config, fetchImpl);
+  const coach = createCoachService(config, fetchImpl, logger);
   async function upstream(url, options, max = 1000000) {
     let response;
     try { response = await fetchImpl(url, { ...options, signal: AbortSignal.timeout(25000), redirect: 'error' }); }

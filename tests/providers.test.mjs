@@ -149,3 +149,28 @@ test("a slow first service is given up on after a few seconds when there is a ba
   const modelWaits = waits.filter((ms) => ms === 8000 || ms === 25000);
   assert.ok(modelWaits.includes(8000) && modelWaits.includes(25000), `first try is short, the backup gets the full time: ${modelWaits}`);
 });
+
+test("each time the backup is needed the log gets one line with the reason and no content", async () => {
+  const lines = [];
+  const user = { id: "11111111-1111-4111-8111-111111111111" };
+  const session = { id: sessionId, user_id: user.id, scenario_id: "daily", profile: PROFILE_DEFAULTS, transcript: [{ role: "assistant", content: "How was your day?" }], revision: 0, status: "active", duration_seconds: 0 };
+  const fetchImpl = async (url, options = {}) => {
+    if (url.includes("/coach_sessions?")) return Response.json(url.includes("select=id,") ? [] : [session]);
+    if (url.includes("/coach_profiles?")) return Response.json([{ ...PROFILE_DEFAULTS, user_id: user.id }]);
+    if (url.includes("/coach_memory")) return Response.json([]);
+    if (url.endsWith("/consume_ai_quota")) return Response.json(true);
+    if (url.includes(GROQ)) return Response.json({ error: "rate" }, { status: 429 });
+    if (url.includes(ROUTER)) return Response.json({ choices: [{ message: { content: JSON.stringify(JSON.parse(options.body).messages[0].content.startsWith("You are an experienced English teacher") ? { has_mistake: false, corrected: "" } : { reply: "Nice. What next?" }) } }] });
+    if (url.endsWith("/coach_append_turn")) return Response.json([{ ...session, revision: 1 }]);
+    throw new Error(`Unexpected URL ${url}`);
+  };
+  const handle = createCoachService({ ...base, groqKey: "groq-secret", openrouterKey: "router-secret", firstProvider: "groq" }, fetchImpl, { warn: (line) => lines.push(line) });
+  await handle("/api/coach/turn", { sessionId, turnId, revision: 0, text: "My secret sentence about my salary." }, { token: "t", user });
+  assert.equal(lines.length, 2, "one for the reply and one for the check");
+  for (const line of lines) {
+    assert.match(line, /^model_fallback from=groq:openai\/gpt-oss-(120b|20b) reason="limit reached \(429\)" next=openrouter:openai\/gpt-oss-(120b|20b)$/);
+    assert.ok(!/secret|salary|sentence/.test(line), "no key and nothing the learner said");
+  }
+  // With no logger given, nothing breaks.
+  await createCoachService({ ...base, groqKey: "g", openrouterKey: "r", firstProvider: "groq" }, fetchImpl)("/api/coach/turn", { sessionId, turnId, revision: 0, text: "Hello there." }, { token: "t", user });
+});
