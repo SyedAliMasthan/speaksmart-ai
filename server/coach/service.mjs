@@ -423,6 +423,7 @@ export function openingFor(scenario, memory, { focus = null, review = null, mode
 // logger: told (in one line, with no conversation content) each time a model
 // service could not answer and another was asked, so the log can say how often
 // the backup was needed and why.
+export const DB_SCENARIOS = new Set(["daily", "introductions", "interview", "meeting", "travel", "incident"]);
 export function createCoachService(config, fetchImpl, logger = null) {
   async function db(token, path, { method = "GET", body, prefer } = {}) {
     let response;
@@ -463,6 +464,15 @@ export function createCoachService(config, fetchImpl, logger = null) {
     }
     return data;
   }
+  // The database accepts only the first six call topics in its scenario column.
+  // A newer topic is saved there as "daily", with its real id kept inside the
+  // session's profile; every session handed back carries the real id again.
+  const realScenario = (session) => {
+    const kept = session?.profile?.scenario || session?.scenario;
+    if (session && typeof kept === "string" && scenarioById(kept)) session.scenario_id = kept;
+    if (session) delete session.scenario;
+    return session;
+  };
   const rpc = async (token, name, body) => {
     const result = await db(token, `rpc/${name}`, { method: "POST", body });
     const session = Array.isArray(result) ? result[0] : result;
@@ -471,7 +481,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
         503,
         "Your session could not be loaded. Please retry.",
       );
-    return session;
+    return realScenario(session);
   };
   async function sessionFor(token, user, sessionId) {
     const rows = await db(
@@ -479,7 +489,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
       `coach_sessions?id=eq.${id(sessionId)}&user_id=eq.${user.id}&select=*`,
     );
     if (!rows?.[0]) throw new HttpError(404, "Session not found.");
-    return rows[0];
+    return realScenario(rows[0]);
   }
   // Memory is a nicety: if it cannot be read, the call still goes ahead without it.
   async function memoryFor(token, user) {
@@ -610,7 +620,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
         db(token, `coach_profiles?user_id=eq.${user.id}&select=*`),
         db(
           token,
-          `coach_sessions?user_id=eq.${user.id}&select=id,scenario_id,status,created_at,completed_at,duration_seconds,report&order=created_at.desc&limit=60`,
+          `coach_sessions?user_id=eq.${user.id}&select=id,scenario_id,scenario:profile->>scenario,status,created_at,completed_at,duration_seconds,report&order=created_at.desc&limit=60`,
         ),
         db(
           token,
@@ -623,7 +633,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
         memory: hasMemory(memory) ? memory : null,
         focus: profiles[0] ? neededFocus(profiles[0].level, sessions, safeStage(memory?.stage)) : null,
         you: { name: safeName(memory?.name), goalDate: safeGoalDate(memory?.goal_date), stage: safeStage(memory?.stage), lessons: safeLessons(memory?.lessons) },
-        sessions,
+        sessions: sessions.map(realScenario),
         legacySessions,
         capabilities: {
           chat: providers.length > 0,
@@ -731,7 +741,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
       const started = {
         session: await rpc(token, "coach_start_session", {
           p_id: id(body.sessionId),
-          p_scenario: scenario.id,
+          p_scenario: DB_SCENARIOS.has(scenario.id) ? scenario.id : "daily",
           // Everything the call needs is copied into the session, so every turn
           // sees the same memory, focus and review without another database read.
           p_profile: {
@@ -743,6 +753,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
             ...(style ? { style } : {}),
             ...(name ? { name } : {}),
             ...(stage ? { stage } : {}),
+            ...(DB_SCENARIOS.has(scenario.id) ? {} : { scenario: scenario.id }),
           },
           // Lia greets the learner by name when she knows it.
           p_opening: name

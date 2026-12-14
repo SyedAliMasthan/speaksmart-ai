@@ -293,6 +293,7 @@ export function Today() {
               </Link>
             )}
           </div>
+          {error && <p role="alert" className="notice bad" style={{ marginTop: 12 }}>{error}</p>}
           {today.plan?.length > 0 && (
             <div className="stack" style={{ gap: 8, marginTop: 14 }}>
               <div className="eyebrow">Next for you{today.goal ? ` · ${today.goal.days === 0 ? "your goal date is today" : `${today.goal.days} day${today.goal.days === 1 ? "" : "s"} to your goal date`}` : ""}</div>
