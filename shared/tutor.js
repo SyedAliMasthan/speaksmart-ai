@@ -102,17 +102,48 @@ export const SYLLABUS = [
 const DAY = 86400000;
 
 // One focus per day for a level, moving through the syllabus in order.
-export function focusFor(level, now = Date.now()) {
+// Who is learning. A school student gets the same grammar through questions
+// about school, friends and home, never about jobs, offices or interviews.
+export const STAGES = ["school", "college", "working", "home"];
+const STUDENT = {
+  "gs-introduce": { ask: ["Tell me your name and where you are from.", "Which class are you in, and what is your school like?"] },
+  "gs-routine": { ask: ["What do you do every morning before school?", "How do you travel to school?"] },
+  "gs-family": { ask: ["Tell me about one person in your family.", "What does your best friend like to do?"] },
+  "bc-experience": { title: "What you have done so far", ask: ["How long have you studied at your school?", "What have you learned this year?"] },
+  "bc-story": { ask: ["Tell me about a problem you solved at school or at home, step by step.", "What happened on your last trip?"] },
+  "bc-opinions": { ask: ["Is homework a good idea? Why?", "What makes a good teacher?"] },
+  "bc-compare": { ask: ["Compare two subjects you study. Which do you prefer?", "Which is harder, speaking or writing English?"] },
+  "bc-polite": { ask: ["Ask your teacher politely for more time to finish your homework.", "Ask a stranger for directions politely."] },
+  "bc-interview-basic": { title: "Talking about yourself", aim: "Introduce yourself in four or five clear sentences and say what you like and why.", ask: ["Tell me about yourself.", "What would you like to be when you grow up, and why?"] },
+  "bc-future-conditions": { ask: ["What will you do if it rains on sports day?", "What will you do when you finish your exams?"] },
+  "bc-describe-work": { title: "Describing your school day", aim: "Describe what you do at school and what you are responsible for, using clear present-tense sentences.", ask: ["What do you do on a normal school day?", "What are you responsible for at home or at school?"] },
+  "cs-star": { title: "Stories about yourself", aim: "Tell a short true story: the situation, what you did, and how it ended.", ask: ["Tell me about a time you had a disagreement with a friend and how you solved it.", "Describe a mistake you made and what you learned."] },
+  "cs-meeting": { title: "Speaking up in class", aim: "Give your opinion in a group, agree or disagree politely, and suggest an idea.", ask: ["Disagree politely with a plan to cancel the school trip.", "Suggest a better way to run a group project."] },
+  "cs-explain": { ask: ["Explain the rules of a game you like to someone who has never played it.", "Explain something you learned in science this year."] },
+  "cs-hypothetical": { ask: ["What would you change about your school if you could?", "If you could invent something, what would it do?"] },
+  "cs-negotiate": { title: "Persuading", aim: "Ask for something, give good reasons, and answer an objection politely.", ask: ["Persuade me to give your class one more week for a project.", "Persuade your parents to let you stay up one hour later at the weekend."] },
+  "cs-small-talk": { ask: ["Start a conversation with a classmate you have just met.", "Talk about your weekend and ask about mine."] },
+  "cs-feedback": { ask: ["Tell a friend kindly that their part of the group project was late.", "Respond to a teacher who says your presentation was too long."] },
+  "cs-summarise": { ask: ["Summarise the last lesson you had at school.", "Sum up a film or a book in three sentences."] },
+};
+// A topic as this learner should see it.
+export function topicFor(item, stage = "") {
+  return stage === "school" && STUDENT[item.id] ? { ...item, ...STUDENT[item.id] } : item;
+}
+const asFocus = (item, stage) => {
+  const topic = topicFor(item, stage);
+  return { id: topic.id, title: topic.title, aim: topic.aim, ask: topic.ask, example: EXAMPLES[topic.id] || "" };
+};
+export function focusFor(level, now = Date.now(), stage = "") {
   const items = SYLLABUS.filter((item) => item.level === level);
   if (!items.length) return null;
-  const item = items[Math.floor(now / DAY) % items.length];
-  return { id: item.id, title: item.title, aim: item.aim, ask: item.ask, example: EXAMPLES[item.id] || "" };
+  return asFocus(items[Math.floor(now / DAY) % items.length], stage);
 }
 
 // The same shape for a topic chosen by its id (the plan picks by need).
-export function focusOf(id) {
+export function focusOf(id, stage = "") {
   const item = SYLLABUS.find((entry) => entry.id === id);
-  return item ? { id: item.id, title: item.title, aim: item.aim, ask: item.ask, example: EXAMPLES[item.id] || "" } : null;
+  return item ? asFocus(item, stage) : null;
 }
 
 // The mistakes the checker is shown: the ones tied to today's focus first, then
@@ -215,4 +246,9 @@ export const LEVEL_CHECK = [
   "Tell me about a problem you faced and how you solved it, step by step.",
   "If you could change one thing about your work or your city, what would it be, and why?",
 ];
+// The same six steps for a school student.
+export const LEVEL_CHECK_STUDENT = LEVEL_CHECK.map((question, i) =>
+  i === 3 ? "How long have you been at your school, and what have you learned there this year?"
+  : i === 5 ? "If you could change one thing about your school or your city, what would it be, and why?"
+  : question);
 export const LEVEL_CHECK_DONE = "Thank you, those are all my questions. Tap End call to see your level.";

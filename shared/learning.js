@@ -3,7 +3,7 @@
 // its own evidence, and the mastery map, the review schedule, the weekly note
 // and the speaking measures are all recomputed from those reports. So there is
 // one source of truth and nothing to migrate.
-import { COMMON_MISTAKES, SYLLABUS, mistakeById, patternName } from "./tutor.js";
+import { COMMON_MISTAKES, SYLLABUS, mistakeById, patternName, topicFor } from "./tutor.js";
 
 const KNOWN = new Set(COMMON_MISTAKES.map((mistake) => mistake.id));
 const DAY = 86400000;
@@ -264,8 +264,9 @@ export function mostlyNativeScript(value) {
 // The learner's path: the topics of their level, in order, and how each one
 // stands. A topic counts as practised once any of its patterns has turned up in
 // a finished call, and as strong when every pattern met so far is under control.
-export function learningPath(level, todayId, map = {}) {
-  return SYLLABUS.filter((item) => item.level === level).map((item) => {
+export function learningPath(level, todayId, map = {}, stage = "") {
+  return SYLLABUS.filter((item) => item.level === level).map((entry) => {
+    const item = topicFor(entry, stage);
     const met = item.watch.map((id) => map[id]).filter(Boolean);
     const strong = met.length > 0 && met.every((entry) => entry.status === "strong" || entry.status === "mastered");
     return {
@@ -320,10 +321,11 @@ export function saidIt(heard, target) {
 // come first, then topics they have not met, then ones that are improving, and
 // last the ones they already have. A topic practised today steps back so the
 // next call of the day brings something else.
-export function planFor(level, map = {}, day = dayOf(Date.now())) {
+export function planFor(level, map = {}, day = dayOf(Date.now()), stage = "") {
   const rank = { needs: 0, new: 1, improving: 2, strong: 3 };
   return SYLLABUS.filter((item) => item.level === level)
-    .map((item, order) => {
+    .map((entry, order) => {
+      const item = topicFor(entry, stage);
       const met = item.watch.map((id) => map[id]).filter(Boolean);
       const weak = met.filter((entry) => entry.status === "learning").sort((a, b) => b.wrong - a.wrong);
       const kind = weak.length ? "needs" : !met.length ? "new" : met.some((entry) => entry.status === "improving") ? "improving" : "strong";

@@ -48,6 +48,7 @@ export const SCENARIOS = [
   },
   {
     id: "interview",
+    audience: "adult",
     title: "Your next interview",
     category: "Career",
     level: "Building confidence",
@@ -62,6 +63,7 @@ export const SCENARIOS = [
   },
   {
     id: "meeting",
+    audience: "adult",
     title: "Speak up in a meeting",
     category: "Workplace",
     level: "Building confidence",
@@ -90,6 +92,7 @@ export const SCENARIOS = [
   },
   {
     id: "incident",
+    audience: "adult",
     title: "Explain a technical incident",
     category: "Workplace",
     level: "Comfortable speaking",
@@ -143,6 +146,7 @@ export const SCENARIOS = [
   },
   {
     id: "bank",
+    audience: "adult",
     title: "At the bank",
     category: "Everyday",
     level: "Building confidence",
@@ -156,6 +160,7 @@ export const SCENARIOS = [
   },
   {
     id: "phone",
+    audience: "adult",
     title: "A customer care call",
     category: "Workplace",
     level: "Building confidence",
@@ -169,6 +174,7 @@ export const SCENARIOS = [
   },
   {
     id: "school",
+    audience: "adult",
     title: "Meeting your child’s teacher",
     category: "Everyday",
     level: "Building confidence",
@@ -182,6 +188,7 @@ export const SCENARIOS = [
   },
   {
     id: "smalltalk",
+    audience: "adult",
     title: "Small talk at work",
     category: "Workplace",
     level: "All levels",
@@ -221,6 +228,7 @@ export const SCENARIOS = [
   },
   {
     id: "raise",
+    audience: "adult",
     title: "Asking for a raise or a new role",
     category: "Career",
     level: "Comfortable speaking",
@@ -232,11 +240,59 @@ export const SCENARIOS = [
     instruction:
       "Role-play a fair but busy manager. The learner asks for a raise or a new role. Ask for evidence, push back once politely, and let them respond.",
   },
+  {
+    id: "schoolday",
+    audience: "student",
+    title: "Tell me about your school day",
+    category: "School",
+    level: "All levels",
+    minutes: 5,
+    icon: "sun",
+    color: "peach",
+    description: "Talk about classes, friends and what happened today.",
+    opening: "Hi, I’m Lia. How was school today? What was the best part?",
+    instruction:
+      "Chat with a school student about their day: classes, friends, teachers, games, lunch, homework. Friendly and curious, never about jobs or offices.",
+  },
+  {
+    id: "classmate",
+    audience: "student",
+    title: "Meeting a new classmate",
+    category: "School",
+    level: "All levels",
+    minutes: 5,
+    icon: "wave",
+    color: "mint",
+    description: "Say hello, ask questions and make a new friend.",
+    opening: "Hi! I’m Lia, and I’m new in your class. Can you tell me about this school?",
+    instruction:
+      "Role-play a friendly new classmate of the same age. Ask about the school, teachers, subjects, games and what they like. Let the learner ask you questions too.",
+  },
+  {
+    id: "hobby",
+    audience: "student",
+    title: "Your favourite hobby or game",
+    category: "School",
+    level: "All levels",
+    minutes: 5,
+    icon: "bolt",
+    color: "lavender",
+    description: "Explain what you love doing and why.",
+    opening: "Hi, I’m Lia. What do you love doing when you have free time?",
+    instruction:
+      "Talk with a school student about a hobby, sport, game, book or show they love. Ask how it works, why they like it, and who they do it with.",
+  },
 ];
+// What a learner is offered: a school student never sees interviews or office
+// meetings, and adults are not shown the school ones.
+export function scenariosFor(stage = "") {
+  return SCENARIOS.filter((s) => (stage === "school" ? s.audience !== "adult" : s.audience !== "student"));
+}
 export function scenarioById(id) {
   return SCENARIOS.find((s) => s.id === id);
 }
-export function recommendedScenario(goal) {
+export function recommendedScenario(goal, stage = "") {
+  if (stage === "school") return "schoolday";
   return (
     {
       "Career & interviews": "interview",

@@ -6,6 +6,7 @@ export const SETUP_OPTIONS = {
   language: ["Tamil", "Hindi", "Telugu", "English"],
   level: ["Beginner", "Getting there", "Comfortable"],
   goal: ["Everyday talk", "Interviews", "Work", "Travel"],
+  stage: ["At school", "At college", "Working", "At home"],
 };
 
 export const DEFAULT_SETUP = { language: "Tamil", level: "Getting there", goal: "Interviews" };

@@ -1,11 +1,15 @@
 // What each screen shows, worked out from the server's data (or the sample
 // content). No React and no network here, so it can be unit tested.
-import { LEVELS, GOALS, SCENARIOS, scenarioById, recommendedScenario } from "../../shared/coach.js";
+import { LEVELS, GOALS, SCENARIOS, scenarioById, scenariosFor, recommendedScenario } from "../../shared/coach.js";
+import { STAGES } from "../../shared/tutor.js";
 import { DEFAULT_SETUP, SETUP_OPTIONS, TODAY, REPORT, PRACTICE, PROGRESS } from "./sample.js";
 import { daysBetween, dueReviews, historyFrom, lastLevelCheck, daysUntil, learningPath, mastery, paceTrend, patternList, planFor, pointsFrom, today as todayKey, warmupCards, weeklyNote } from "../../shared/learning.js";
 
 export const LEVEL_MAP = Object.fromEntries(SETUP_OPTIONS.level.map((label, i) => [label, LEVELS[i]]));
 export const GOAL_MAP = Object.fromEntries(SETUP_OPTIONS.goal.map((label, i) => [label, GOALS[i]]));
+// "At school" and so on, as the setup screen says it -> what the server stores.
+export const STAGE_MAP = Object.fromEntries(SETUP_OPTIONS.stage.map((label, i) => [label, STAGES[i]]));
+export const stageLabel = (stage) => Object.keys(STAGE_MAP).find((label) => STAGE_MAP[label] === stage) || "";
 const reverse = (map, value, fallback) => Object.keys(map).find((key) => map[key] === value) || fallback;
 
 // The server's level name as the learner sees it on the setup screen.
@@ -57,7 +61,8 @@ export function liveViews(overview) {
   const completed = overview.sessions.filter((session) => session.status === "completed" && session.report);
   const latest = completed[0] || null;
   const recentFixes = completed.slice(0, 5).flatMap(correctionsOf);
-  const scenario = scenarioById(recommendedScenario(profile?.goal)) || SCENARIOS[0];
+  const stage = overview.you?.stage || "";
+  const scenario = scenarioById(recommendedScenario(profile?.goal, stage)) || SCENARIOS[0];
   const title = (session) => scenarioById(session.scenario_id)?.title || "Practice call";
 
   const week = [];
@@ -84,7 +89,7 @@ export function liveViews(overview) {
   const due = dueReviews(map)[0] || null;
   const levelCheck = lastLevelCheck(history);
   const pace = paceTrend(history);
-  const steps = profile?.level ? learningPath(profile.level, overview.focus?.id, map) : [];
+  const steps = profile?.level ? learningPath(profile.level, overview.focus?.id, map, stage) : [];
   const path = steps.length
     ? { level: levelLabel(profile.level), steps, practised: steps.filter((step) => step.state !== "new").length, total: steps.length }
     : null;
@@ -112,7 +117,7 @@ export function liveViews(overview) {
       path,
       name: overview.you?.name || "",
       // The next three topics, chosen by what the learner needs, and why.
-      plan: profile?.level ? planFor(profile.level, map).slice(0, 3) : [],
+      plan: profile?.level ? planFor(profile.level, map, todayKey(), stage).slice(0, 3) : [],
       goal: goalDays !== null ? { days: goalDays } : null,
       // "Tell it again": the last call's story, told again and better.
       retell: overview.memory?.last_call ? { line: overview.memory.last_call } : null,
@@ -131,7 +136,7 @@ export function liveViews(overview) {
         note: `${plural(count, "correction")} in your recent calls`,
       })),
       words: words.length ? words : null,
-      scenarios: SCENARIOS.map((item) => ({ id: item.id, title: item.title })),
+      scenarios: scenariosFor(stage).map((item) => ({ id: item.id, title: item.title })),
       canListen: !!overview.capabilities?.voice,
     },
     progress: {
@@ -160,6 +165,31 @@ export function liveViews(overview) {
   };
 }
 
+// A call as plain text, for the learner (or a parent) to copy and share when
+// something felt wrong. Built on the phone from what it already has.
+export function callText(session) {
+  const report = session.report || {};
+  const lines = [
+    `SpeakSmart call · ${scenarioById(session.scenario_id)?.title || "Practice call"}`,
+    `${new Date(session.completed_at || session.created_at || Date.now()).toLocaleString("en-IN")} · ${Math.round((session.duration_seconds || 0) / 60)} min · level: ${session.profile?.level || "?"} · style: ${session.profile?.mode || session.profile?.style || "lesson"}${session.profile?.stage ? ` · learner: ${session.profile.stage}` : ""}${session.profile?.focus?.title ? ` · topic: ${session.profile.focus.title}` : ""}`,
+    "",
+  ];
+  for (const turn of session.transcript || []) {
+    if (turn.role === "assistant") lines.push(`Lia: ${turn.content}`);
+    else {
+      const mark = turn.correction || {};
+      const note = mark.stage === "hint" ? ` [hint given: ${mark.hint || ""}]`
+        : mark.stage === "translated" ? ` [said in another language: ${mark.native || ""}]`
+        : mark.stage === "asked" ? " [a question to Lia]"
+        : mark.corrected ? ` [${mark.silent ? "kept for the report" : "corrected to"}: ${mark.corrected}]`
+        : mark.self_corrected ? " [fixed it themselves]" : "";
+      lines.push(`Learner: ${turn.content}${note}`);
+    }
+  }
+  if (report.summary) lines.push("", `Summary: ${report.summary}`);
+  return lines.join("\n");
+}
+
 export function reportView(session) {
   const report = session.report || {};
   return {
@@ -172,6 +202,7 @@ export function reportView(session) {
     nextSteps: report.next_steps || [],
     repeats: report.repeats?.length ? report.repeats : null,
     selfCorrected: report.self_corrected || 0,
+    text: callText(session),
     words: (report.words || []).filter((item) => item?.word && item.meaning),
     style: session.profile?.style || "",
     translated: (report.translated || []).filter((item) => item.english),

@@ -190,7 +190,7 @@ test("the last-call line opens one call only", async () => {
 
 test("the learner can switch the last-call line off, and it stays off", async () => {
   const h = harness({ stored: remembered });
-  assert.deepEqual(await h.handle("/api/coach/memory-settings", { mentionLastCall: false }, h.context), { mentionLastCall: false, name: "", goalDate: "" });
+  assert.deepEqual(await h.handle("/api/coach/memory-settings", { mentionLastCall: false }, h.context), { mentionLastCall: false, name: "", goalDate: "", stage: "" });
   assert.equal(h.state.stored.quiet, true);
   assert.deepEqual(h.state.stored.about, remembered.about, "switching it off erases nothing");
   const started = await h.handle("/api/coach/start", { sessionId, scenarioId: "daily" }, h.context);

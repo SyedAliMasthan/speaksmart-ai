@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { SETUP_OPTIONS, SAMPLE_LINES } from "./sample";
 import { SAMPLE_REPORT, reportView, useAppData } from "./data";
-import { LEVEL_MAP } from "./views";
+import { LEVEL_MAP, STAGE_MAP } from "./views";
 import { liaPace, speakingMeasures } from "../../shared/learning.js";
 import { coach, request } from "../coach/api";
 import { playback, testTone, unlockAudio } from "../coach/voice";
@@ -71,7 +71,8 @@ function ChoiceGroup({ label, options, value, onChange, columns }) {
 export function Welcome() {
   const { live, setup: saved, saveSetup } = useAppData();
   const navigate = useNavigate();
-  const [setup, setSetup] = useState({ language: saved.language, level: saved.level, goal: saved.goal });
+  const [setup, setSetup] = useState({ language: saved.language, level: saved.level, goal: saved.goal, stage: saved.stage || "" });
+  const student = setup.stage === "At school";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const change = (patch) => setSetup((current) => ({ ...current, ...patch }));
@@ -95,19 +96,23 @@ export function Welcome() {
       <div className="stack" style={{ gap: 8 }}>
         <h1 className="h1 big">Speak English with confidence, one call a day.</h1>
         <p className="muted" style={{ fontSize: 15, lineHeight: 1.5 }}>
-          Three quick questions so Lia, your coach, can start at the right place.
+          A few quick questions so Lia, your coach, can start at the right place.
         </p>
       </div>
+      <ChoiceGroup label="I am" columns={2} options={SETUP_OPTIONS.stage}
+        value={setup.stage} onChange={(stage) => change(stage === "At school" ? { stage, goal: SETUP_OPTIONS.goal[0] } : { stage })} />
       <ChoiceGroup label="Explain things to me in" columns={4} options={SETUP_OPTIONS.language}
         value={setup.language} onChange={(language) => change({ language })} />
       <ChoiceGroup label="My speaking level today" columns={3} options={SETUP_OPTIONS.level}
         value={setup.level} onChange={(level) => change({ level })} />
-      <ChoiceGroup label="I want English for" columns={2} options={SETUP_OPTIONS.goal}
-        value={setup.goal} onChange={(goal) => change({ goal })} />
+      {!student && (
+        <ChoiceGroup label="I want English for" columns={2} options={SETUP_OPTIONS.goal}
+          value={setup.goal} onChange={(goal) => change({ goal })} />
+      )}
       {error && <p role="alert" className="notice bad">{error}</p>}
       <div className="stack push" style={{ gap: 8 }}>
-        <button type="button" className="btn" onClick={finish} disabled={busy}>
-          {busy ? "Saving" : "Continue"}
+        <button type="button" className="btn" onClick={finish} disabled={busy || !setup.stage}>
+          {busy ? "Saving" : setup.stage ? "Continue" : "Choose who is learning"}
         </button>
         {!live && (
           <p className="small muted" style={{ textAlign: "center" }}>
@@ -175,8 +180,35 @@ function NameCard() {
   );
 }
 
+// Asked once of learners who set up before this question existed.
+function StageCard() {
+  const { saveAbout } = useAppData();
+  const [state, setState] = useState("");
+  const choose = async (label) => {
+    if (state === "busy") return;
+    setState("busy");
+    try {
+      await saveAbout({ stage: STAGE_MAP[label] });
+    } catch (failure) {
+      setState(failure.message);
+    }
+  };
+  return (
+    <section className="card" style={{ gap: 10 }}>
+      <div className="card-title">Who is learning?</div>
+      <p className="small muted">So Lia talks about your world: school, college, work or home.</p>
+      <div className="choices c2">
+        {SETUP_OPTIONS.stage.map((label) => (
+          <button key={label} type="button" className="choice" onClick={() => choose(label)} disabled={state === "busy"}>{label}</button>
+        ))}
+      </div>
+      {state && state !== "busy" && <p role="alert" className="notice bad">{state}</p>}
+    </section>
+  );
+}
+
 export function Today() {
-  const { views, live } = useAppData();
+  const { views, live, you } = useAppData();
   const { today } = views;
   const { start, starting, error } = useStartCall();
   const [style, setStyle] = useState("lesson");
@@ -231,6 +263,7 @@ export function Today() {
             </>
           )}
         </section>
+        {live && !you.stage && <StageCard />}
         {live && !today.name && <NameCard />}
         {today.plan?.length > 0 && (
           <section className="card" aria-label="Your plan">
@@ -630,6 +663,36 @@ export function Call() {
   return live ? <LiveCall key={id} sessionId={id} /> : <SampleCall />;
 }
 
+// Copies the whole call as text, so a learner or parent can share exactly what
+// was said when something felt wrong.
+function CopyCall({ text }) {
+  const [state, setState] = useState("");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setState("Copied. Paste it wherever you like.");
+    } catch {
+      // Older phones and some in-app browsers: select the text for a manual copy.
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      let done = false;
+      try { done = document.execCommand("copy"); } catch { done = false; }
+      area.remove();
+      setState(done ? "Copied. Paste it wherever you like." : "Could not copy on this phone.");
+    }
+  };
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <button type="button" className="link center" onClick={copy}>Copy this call as text</button>
+      {state && <p className="small muted" role="status" style={{ textAlign: "center" }}>{state}</p>}
+    </div>
+  );
+}
+
 export function Report() {
   const { live, setup, saveSetup } = useAppData();
   const { id } = useParams();
@@ -801,6 +864,7 @@ export function Report() {
       <div className="stack push" style={{ gap: 8 }}>
         {view.fixes.length > 0 && <Link className="btn" to="/practice">Practise these now</Link>}
         <Link className={view.fixes.length ? "link center" : "btn"} to="/today">Done</Link>
+        {view.text && <CopyCall text={view.text} />}
       </div>
     </main>
   );
@@ -1037,12 +1101,13 @@ export function Profile() {
   const { live, views, setup, redoSetup, signOut, user, memory, forgetMemory, deleteAccount, setMentionLastCall, voiceSpeed, setVoiceSpeed, you, saveAbout } = useAppData();
   const [aboutName, setAboutName] = useState(you.name);
   const [aboutDate, setAboutDate] = useState(you.goalDate);
+  const [aboutStage, setAboutStage] = useState(setup.stage || "");
   const [aboutState, setAboutState] = useState("");
   const saveYou = async (event) => {
     event.preventDefault();
     setAboutState("busy");
     try {
-      await saveAbout({ name: aboutName.trim(), goalDate: aboutDate || "" });
+      await saveAbout({ name: aboutName.trim(), goalDate: aboutDate || "", ...(aboutStage ? { stage: STAGE_MAP[aboutStage] } : {}) });
       setAboutState("saved");
     } catch (failure) {
       setAboutState(failure.message);
@@ -1125,6 +1190,7 @@ export function Profile() {
                 Your name (Lia will use it)
                 <input value={aboutName} onChange={(event) => { setAboutName(event.target.value); setAboutState(""); }} autoComplete="given-name" maxLength={24} />
               </label>
+              <ChoiceGroup label="I am" columns={2} options={SETUP_OPTIONS.stage} value={aboutStage} onChange={(value) => { setAboutStage(value); setAboutState(""); }} />
               <label>
                 A date you are working towards (interview, exam, trip)
                 <input type="date" value={aboutDate} onChange={(event) => { setAboutDate(event.target.value); setAboutState(""); }} />

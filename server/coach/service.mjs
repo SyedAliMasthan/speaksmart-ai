@@ -1,6 +1,6 @@
 import { HttpError, boundedJson, consumeQuota } from "../security.mjs";
 import { LANGUAGES, LEVELS, GOALS, scenarioById } from "../../shared/coach.js";
-import { LEVEL_CHECK, LEVEL_CHECK_DONE, SYLLABUS, focusFor, focusOf, mistakeById, mistakesFor } from "../../shared/tutor.js";
+import { LEVEL_CHECK, LEVEL_CHECK_DONE, LEVEL_CHECK_STUDENT, STAGES, SYLLABUS, focusFor, focusOf, mistakeById, mistakesFor } from "../../shared/tutor.js";
 import { CALL_STYLES, daysUntil, dueReviews, evidenceFromTranscript, historyFrom, mastery, mostlyNativeScript, planFor, repeatScores, speakingMeasures } from "../../shared/learning.js";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const id = (value) => {
@@ -105,15 +105,25 @@ export function safeName(value) {
   return name.length <= 24 && /^[\p{L}\p{M}]+(?:[ '’-][\p{L}\p{M}]+){0,3}$/u.test(name) ? name : "";
 }
 export const safeGoalDate = (value) => (daysUntil(value) !== null ? value : "");
-const keptOf = (memory) => ({ said: memory?.said === true, quiet: memory?.quiet === true, ...(safeName(memory?.name) ? { name: safeName(memory.name) } : {}), ...(safeGoalDate(memory?.goal_date) ? { goal_date: memory.goal_date } : {}) });
+export const safeStage = (value) => (STAGES.includes(value) ? value : "");
+const keptOf = (memory) => ({ said: memory?.said === true, quiet: memory?.quiet === true, ...(safeName(memory?.name) ? { name: safeName(memory.name) } : {}), ...(safeGoalDate(memory?.goal_date) ? { goal_date: memory.goal_date } : {}), ...(safeStage(memory?.stage) ? { stage: memory.stage } : {}) });
+// What Lia is told about who she is talking to. A school student is a child:
+// the topics change, and so do the limits.
+const STAGE_NOTES = {
+  school: "The learner is a SCHOOL STUDENT, a child or young teenager. Talk about school, subjects, teachers, friends, hobbies, games, sports, family, books and films. Never ask about jobs, offices, managers, salaries, interviews or careers, and never raise romance, violence, or anything unsuitable for a child; if they raise such a thing, steer gently back. Keep your words simple and encouraging, as a kind older sister would.",
+  college: "The learner is a college student. Talk about studies, campus life, friends, projects and plans; do not assume they have a job.",
+  home: "The learner is not in a job at present (for example running a home, or retired). Talk about daily life, family, interests and plans; do not ask about an office or a manager.",
+};
+// Whoever they are, what they say about themselves counts more than any script.
+const LISTEN_NOTE = "Believe what the learner tells you about themselves (their age, class, studies, job, family) and fit every later question to it; never ask about something that does not fit who they are.";
 // Today's topic: the first of the learner's plan, worked out from their finished
 // calls. If that cannot be done the calendar rotation is used instead.
-export function neededFocus(level, sessions) {
+export function neededFocus(level, sessions, stage = "") {
   try {
     const first = planFor(level, mastery(historyFrom(sessions)))[0];
-    return (first && focusOf(first.id)) || focusFor(level);
+    return (first && focusOf(first.id, stage)) || focusFor(level, Date.now(), stage);
   } catch {
-    return focusFor(level);
+    return focusFor(level, Date.now(), stage);
   }
 }
 // How Lia runs the call the learner chose.
@@ -609,8 +619,8 @@ export function createCoachService(config, fetchImpl, logger = null) {
       return {
         profile: profiles[0] || null,
         memory: hasMemory(memory) ? memory : null,
-        focus: profiles[0] ? neededFocus(profiles[0].level, sessions) : null,
-        you: { name: safeName(memory?.name), goalDate: safeGoalDate(memory?.goal_date) },
+        focus: profiles[0] ? neededFocus(profiles[0].level, sessions, safeStage(memory?.stage)) : null,
+        you: { name: safeName(memory?.name), goalDate: safeGoalDate(memory?.goal_date), stage: safeStage(memory?.stage) },
         sessions,
         legacySessions,
         capabilities: {
@@ -638,8 +648,13 @@ export function createCoachService(config, fetchImpl, logger = null) {
         if (body.goalDate) next.goal_date = body.goalDate;
         else delete next.goal_date;
       }
+      if (body.stage !== undefined) {
+        if (body.stage !== "" && !safeStage(body.stage)) throw new HttpError(400, "Choose who is learning.");
+        if (body.stage) next.stage = body.stage;
+        else delete next.stage;
+      }
       await saveMemory(token, user, { ...safeMemory(current), ...next });
-      return { mentionLastCall: !next.quiet, name: next.name || "", goalDate: next.goal_date || "" };
+      return { mentionLastCall: !next.quiet, name: next.name || "", goalDate: next.goal_date || "", stage: next.stage || "" };
     }
     if (path === "/api/coach/delete-account") {
       // Irreversible, so the learner must have typed the word. The database
@@ -670,6 +685,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
       const mode = body.mode === "level" ? "level" : body.mode === "retell" && remembered?.last_call ? "retell" : "";
       const style = !mode && CALL_STYLES.includes(body.style) && body.style !== "lesson" ? body.style : "";
       const name = safeName(memory?.name);
+      const stage = safeStage(memory?.stage);
       // "Last time you told me..." is said once: on the first call after the note
       // was written, and never if the learner switched it off.
       const sayLastCall = !!(remembered?.last_call && !memory.said && !memory.quiet && !mode && style !== "talk");
@@ -684,7 +700,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
           finished = [];
         }
       }
-      const focus = lesson ? neededFocus(rows[0].level, finished) : null;
+      const focus = lesson ? neededFocus(rows[0].level, finished, stage) : null;
       // One pattern whose review day has come, worked out from finished calls.
       // If the history cannot be read the call simply starts without a review.
       let review = null;
@@ -710,6 +726,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
             ...(mode ? { mode } : {}),
             ...(style ? { style } : {}),
             ...(name ? { name } : {}),
+            ...(stage ? { stage } : {}),
           },
           // Lia greets the learner by name when she knows it.
           p_opening: name
@@ -797,14 +814,14 @@ export function createCoachService(config, fetchImpl, logger = null) {
         const good = safeGood(check);
         return {
           session: await save(
-            LEVEL_CHECK[session.revision + 1] || LEVEL_CHECK_DONE,
+            (session.profile?.stage === "school" ? LEVEL_CHECK_STUDENT : LEVEL_CHECK)[session.revision + 1] || LEVEL_CHECK_DONE,
             native ? { stage: "translated", language: native.language, native: native.original } : correction ? { ...correction, silent: true } : good ? { good } : null,
           ),
         };
       }
 
       // Only the id is trusted from the saved session; the wording comes from the guide.
-      const focus = focusById(session.profile?.focus?.id);
+      const focus = focusOf(session.profile?.focus?.id, safeStage(session.profile?.stage));
       const style = CALL_STYLES.includes(session.profile?.style) ? session.profile.style : "";
       const review = session.revision === 0 && mistakeById(session.profile?.review?.pattern) ? { pattern: session.profile.review.pattern } : null;
       const phase = review
@@ -816,6 +833,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
       // service counts each word against a per-minute allowance.
       const system = `You are Lia, a warm, cheerful English speaking tutor the learner enjoys talking to. React to the particular thing they just said, never with an empty "Great!"; sound natural, kind and a little playful. If they seem unsure about their English, reassure them briefly. ${style === "talk" ? "" : scenario.instruction}
 Level: ${session.profile.level}. Goal: ${session.profile.goal}.${safeName(session.profile?.name) ? ` The learner's name is ${safeName(session.profile.name)}; use it now and then, not in every reply.` : ""}
+${STAGE_NOTES[session.profile?.stage] ? `${STAGE_NOTES[session.profile.stage]}\n` : ""}${LISTEN_NOTE}
 ${STYLE_NOTES[style] ? `${STYLE_NOTES[style]}\n` : ""}${session.profile?.mode === "retell" ? "This is a RETELLING call: the learner tells the same story as last time, again and better. For the first four answers stay with that story and ask for what is missing (when, who, why, how they felt, what happened next).\n" : ""}${ENERGY_NOTE}
 Return JSON {"kind":"answer" or "question","reply":"what you say"${notEnglish && !native ? ',"english":"the learner\'s last message put into natural, simple English"' : ""}}.
 kind "question": their message is addressed to you as the teacher and is not an answer. They ask what their mistake was, why something is wrong or was not corrected, ask you to explain, correct, check or repeat something, ask how to say something or what a word means, or say they did not understand (for example "what is my mistake", "please tell me the correct sentence", "is my sentence correct", "can you repeat the question", "how do I say this"). Then reply answers exactly that in at most 45 simple words: the right sentence, the reason in plain words, and an invitation to say it. Use the notes below. If they ask why a sentence was not corrected or whether it was right, do not trust a "no mistake was found" note: re-read it word by word as a strict teacher (tense against time words such as yesterday, since, for; verb form; articles; prepositions; word order), and if you find a mistake say you missed it and give the right sentence. They are speaking, so never mention capital letters or punctuation; if there is no earlier sentence of theirs to explain, say so and ask which one they mean. Never dodge, and never answer with only a new question.

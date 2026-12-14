@@ -3,7 +3,7 @@ import { supabase } from "../config/supabase";
 import { useAuth } from "../hooks/useAuth";
 import { coach } from "../coach/api";
 import { DEFAULT_SETUP, MEMORY } from "./sample";
-import { GOAL_MAP, LEVEL_MAP, SAMPLE_VIEWS, liveViews, setupFromProfile } from "./views";
+import { GOAL_MAP, LEVEL_MAP, SAMPLE_VIEWS, STAGE_MAP, liveViews, setupFromProfile, stageLabel } from "./views";
 
 export { SAMPLE_REPORT, reportView } from "./views";
 
@@ -87,6 +87,8 @@ export function AppDataProvider({ children }) {
         goal: GOAL_MAP[setup.goal],
         daily_minutes: 10,
       });
+      // Who is learning is kept with the learner's name, beside Lia's note.
+      if (setup.stage && STAGE_MAP[setup.stage]) await coach("memory-settings", { stage: STAGE_MAP[setup.stage] });
       await refresh();
       setRedo(false);
     };
@@ -146,12 +148,12 @@ export function AppDataProvider({ children }) {
       error,
       refresh,
       hasProfile: !!profile && !redo,
-      setup: LIVE ? setupFromProfile(overview?.profile) : sampleSetup,
+      setup: LIVE ? { ...setupFromProfile(overview?.profile), stage: stageLabel(overview?.you?.stage) } : sampleSetup,
       redoSetup: () => (LIVE ? setRedo(true) : setSampleSetup((current) => ({ ...current, done: false }))),
       saveSetup,
       startCall,
       saveAbout,
-      you: LIVE ? overview?.you || { name: "", goalDate: "" } : { name: "", goalDate: "" },
+      you: LIVE ? overview?.you || { name: "", goalDate: "", stage: "" } : { name: "", goalDate: "", stage: "" },
       // What Lia has noted about this learner, or null when she remembers nothing.
       memory: LIVE ? overview?.memory || null : sampleMemory,
       forgetMemory,
