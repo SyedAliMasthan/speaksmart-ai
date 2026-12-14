@@ -2,6 +2,7 @@
 // content). No React and no network here, so it can be unit tested.
 import { LEVELS, GOALS, SCENARIOS, scenarioById, scenariosFor, recommendedScenario } from "../../shared/coach.js";
 import { STAGES } from "../../shared/tutor.js";
+import { LESSON_POINTS } from "../../shared/lesson.js";
 import { DEFAULT_SETUP, SETUP_OPTIONS, TODAY, REPORT, PRACTICE, PROGRESS } from "./sample.js";
 import { daysBetween, dueReviews, historyFrom, lastLevelCheck, daysUntil, learningPath, mastery, paceTrend, patternList, planFor, pointsFrom, today as todayKey, warmupCards, weeklyNote } from "../../shared/learning.js";
 
@@ -89,11 +90,14 @@ export function liveViews(overview) {
   const due = dueReviews(map)[0] || null;
   const levelCheck = lastLevelCheck(history);
   const pace = paceTrend(history);
-  const steps = profile?.level ? learningPath(profile.level, overview.focus?.id, map, stage) : [];
+  const lessons = new Set(overview.you?.lessons || []);
+  const steps = (profile?.level ? learningPath(profile.level, overview.focus?.id, map, stage) : []).map((step) => ({ ...step, lesson: lessons.has(step.id) }));
   const path = steps.length
     ? { level: levelLabel(profile.level), steps, practised: steps.filter((step) => step.state !== "new").length, total: steps.length }
     : null;
-  const points = pointsFrom(history);
+  const points = pointsFrom(history) + LESSON_POINTS * lessons.size;
+  // The lesson to do next: today's topic if it has not been done, else the first one not done.
+  const nextLesson = steps.find((step) => step.today && !step.lesson) || steps.find((step) => !step.lesson) || steps.find((step) => step.today) || null;
   const cards = warmupCards(overview.focus?.id);
   const goalDays = daysUntil(overview.you?.goalDate);
   const words = [...new Map(completed.slice(0, 5).flatMap((session) => session.report?.words || []).filter((item) => item?.word).map((item) => [item.word.toLowerCase(), item.word])).values()].slice(0, 8);
@@ -116,6 +120,8 @@ export function liveViews(overview) {
       points,
       path,
       name: overview.you?.name || "",
+      // A four-minute lesson on one topic, before (or without) a call.
+      lesson: nextLesson ? { id: nextLesson.id, title: nextLesson.title, done: nextLesson.lesson, finished: steps.filter((step) => step.lesson).length, total: steps.length } : null,
       // The next three topics, chosen by what the learner needs, and why.
       plan: profile?.level ? planFor(profile.level, map, todayKey(), stage).slice(0, 3) : [],
       goal: goalDays !== null ? { days: goalDays } : null,
@@ -226,6 +232,7 @@ export const SAMPLE_VIEWS = {
     warmupCount: TODAY.warmupCount,
     points: 140,
     path: SAMPLE_PATH,
+    lesson: { id: "bc-experience", title: "Your experience so far", done: false, finished: 0, total: SAMPLE_STEPS.length },
     name: "",
     plan: [
       { id: "bc-experience", title: "Your experience so far", kind: "needs", reason: "You slipped on this recently: since and for with have been." },
@@ -282,3 +289,16 @@ export const SAMPLE_REPORT = {
   isLevelCheck: false,
 };
 
+
+// The sample build with the lessons finished during this visit ticked off.
+export function sampleViews(done = []) {
+  if (!done.length) return SAMPLE_VIEWS;
+  const steps = SAMPLE_STEPS.map((step) => ({ ...step, lesson: done.includes(step.id) }));
+  const next = steps.find((step) => !step.lesson) || steps[0];
+  const path = { ...SAMPLE_PATH, steps };
+  return {
+    ...SAMPLE_VIEWS,
+    today: { ...SAMPLE_VIEWS.today, path, points: 140 + LESSON_POINTS * done.length, lesson: { id: next.id, title: next.title, done: next.lesson, finished: done.length, total: steps.length } },
+    progress: { ...SAMPLE_VIEWS.progress, path, points: 140 + LESSON_POINTS * done.length },
+  };
+}

@@ -106,7 +106,9 @@ export function safeName(value) {
 }
 export const safeGoalDate = (value) => (daysUntil(value) !== null ? value : "");
 export const safeStage = (value) => (STAGES.includes(value) ? value : "");
-const keptOf = (memory) => ({ said: memory?.said === true, quiet: memory?.quiet === true, ...(safeName(memory?.name) ? { name: safeName(memory.name) } : {}), ...(safeGoalDate(memory?.goal_date) ? { goal_date: memory.goal_date } : {}), ...(safeStage(memory?.stage) ? { stage: memory.stage } : {}) });
+// Lessons the learner has finished: known topic ids only, each once.
+export const safeLessons = (value) => [...new Set((Array.isArray(value) ? value : []).filter((id) => typeof id === "string" && SYLLABUS.some((item) => item.id === id)))].slice(0, 40);
+const keptOf = (memory) => ({ ...(safeLessons(memory?.lessons).length ? { lessons: safeLessons(memory.lessons) } : {}), said: memory?.said === true, quiet: memory?.quiet === true, ...(safeName(memory?.name) ? { name: safeName(memory.name) } : {}), ...(safeGoalDate(memory?.goal_date) ? { goal_date: memory.goal_date } : {}), ...(safeStage(memory?.stage) ? { stage: memory.stage } : {}) });
 // What Lia is told about who she is talking to. A school student is a child:
 // the topics change, and so do the limits.
 const STAGE_NOTES = {
@@ -620,7 +622,7 @@ export function createCoachService(config, fetchImpl, logger = null) {
         profile: profiles[0] || null,
         memory: hasMemory(memory) ? memory : null,
         focus: profiles[0] ? neededFocus(profiles[0].level, sessions, safeStage(memory?.stage)) : null,
-        you: { name: safeName(memory?.name), goalDate: safeGoalDate(memory?.goal_date), stage: safeStage(memory?.stage) },
+        you: { name: safeName(memory?.name), goalDate: safeGoalDate(memory?.goal_date), stage: safeStage(memory?.stage), lessons: safeLessons(memory?.lessons) },
         sessions,
         legacySessions,
         capabilities: {
@@ -653,8 +655,12 @@ export function createCoachService(config, fetchImpl, logger = null) {
         if (body.stage) next.stage = body.stage;
         else delete next.stage;
       }
+      if (body.lessonDone !== undefined) {
+        if (!safeLessons([body.lessonDone]).length) throw new HttpError(400, "Unknown lesson.");
+        next.lessons = safeLessons([...(next.lessons || []), body.lessonDone]);
+      }
       await saveMemory(token, user, { ...safeMemory(current), ...next });
-      return { mentionLastCall: !next.quiet, name: next.name || "", goalDate: next.goal_date || "", stage: next.stage || "" };
+      return { mentionLastCall: !next.quiet, name: next.name || "", goalDate: next.goal_date || "", stage: next.stage || "", lessons: next.lessons || [] };
     }
     if (path === "/api/coach/delete-account") {
       // Irreversible, so the learner must have typed the word. The database
@@ -664,10 +670,19 @@ export function createCoachService(config, fetchImpl, logger = null) {
       return { deleted: true };
     }
     if (path === "/api/coach/forget") {
-      await db(token, `coach_memory?user_id=eq.${user.id}`, {
-        method: "DELETE",
-        prefer: "return=representation",
-      });
+      // Forget erases what Lia noted from calls. What the learner set themselves
+      // (name, who is learning, goal date, finished lessons) is theirs and stays;
+      // deleting the account removes everything.
+      const current = await memoryFor(token, user);
+      const kept = current ? keptOf(current) : null;
+      if (kept && (kept.name || kept.stage || kept.goal_date || kept.lessons)) {
+        await saveMemory(token, user, { ...EMPTY_MEMORY, ...kept, said: false });
+      } else {
+        await db(token, `coach_memory?user_id=eq.${user.id}`, {
+          method: "DELETE",
+          prefer: "return=representation",
+        });
+      }
       return { forgotten: true };
     }
     if (path === "/api/coach/start") {
@@ -700,7 +715,8 @@ export function createCoachService(config, fetchImpl, logger = null) {
           finished = [];
         }
       }
-      const focus = lesson ? neededFocus(rows[0].level, finished, stage) : null;
+      // After a lesson the call practises that lesson's topic; otherwise the plan decides.
+      const focus = lesson ? focusOf(body.focusId, stage) || neededFocus(rows[0].level, finished, stage) : null;
       // One pattern whose review day has come, worked out from finished calls.
       // If the history cannot be read the call simply starts without a review.
       let review = null;

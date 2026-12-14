@@ -3,7 +3,7 @@ import { supabase } from "../config/supabase";
 import { useAuth } from "../hooks/useAuth";
 import { coach } from "../coach/api";
 import { DEFAULT_SETUP, MEMORY } from "./sample";
-import { GOAL_MAP, LEVEL_MAP, SAMPLE_VIEWS, STAGE_MAP, liveViews, setupFromProfile, stageLabel } from "./views";
+import { GOAL_MAP, LEVEL_MAP, STAGE_MAP, liveViews, sampleViews, setupFromProfile, stageLabel } from "./views";
 
 export { SAMPLE_REPORT, reportView } from "./views";
 
@@ -28,6 +28,7 @@ const DataContext = createContext(null);
 export function AppDataProvider({ children }) {
   const { user, loading: authLoading, error: authError, signOut } = useAuth();
   const [overview, setOverview] = useState(null);
+  const [sampleLessons, setSampleLessons] = useState([]);
   const [status, setStatus] = useState(LIVE ? "loading" : "ready");
   const [error, setError] = useState("");
   const [sampleSetup, setSampleSetup] = useState(loadSampleSetup);
@@ -94,11 +95,21 @@ export function AppDataProvider({ children }) {
     };
     // mode "level" starts a level check instead of an ordinary call.
     // style: "talk" (a relaxed chat), "lesson" (the default) or "push" (harder).
-    const startCall = async (scenarioId, mode = "", style = "") => {
+    // focusId: the topic of a lesson just finished, so the call practises it.
+    const startCall = async (scenarioId, mode = "", style = "", focusId = "") => {
       if (!LIVE) return "sample";
       const sessionId = crypto.randomUUID();
-      await coach("start", { sessionId, scenarioId, ...(mode ? { mode } : {}), ...(style && style !== "lesson" ? { style } : {}) });
+      await coach("start", { sessionId, scenarioId, ...(mode ? { mode } : {}), ...(style && style !== "lesson" ? { style } : {}), ...(focusId ? { focusId } : {}) });
       return sessionId;
+    };
+    // Marks a lesson as finished. In the sample build it is remembered for the visit only.
+    const completeLesson = async (id) => {
+      if (!LIVE) {
+        setSampleLessons((current) => (current.includes(id) ? current : [...current, id]));
+        return;
+      }
+      await coach("memory-settings", { lessonDone: id });
+      await refresh();
     };
     // The learner's name and the date they are working towards. Pass only what changes.
     const saveAbout = async (about) => {
@@ -153,7 +164,8 @@ export function AppDataProvider({ children }) {
       saveSetup,
       startCall,
       saveAbout,
-      you: LIVE ? overview?.you || { name: "", goalDate: "", stage: "" } : { name: "", goalDate: "", stage: "" },
+      completeLesson,
+      you: LIVE ? overview?.you || { name: "", goalDate: "", stage: "", lessons: [] } : { name: "", goalDate: "", stage: "", lessons: sampleLessons },
       // What Lia has noted about this learner, or null when she remembers nothing.
       memory: LIVE ? overview?.memory || null : sampleMemory,
       forgetMemory,
@@ -168,9 +180,9 @@ export function AppDataProvider({ children }) {
           // Kept for this visit only.
         }
       },
-      views: LIVE ? (overview ? liveViews(overview) : null) : SAMPLE_VIEWS,
+      views: LIVE ? (overview ? liveViews(overview) : null) : sampleViews(sampleLessons),
     };
-  }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo, sampleMemory, voiceSpeed]);
+  }, [user, authLoading, authError, signOut, status, error, refresh, overview, sampleSetup, redo, sampleMemory, voiceSpeed, sampleLessons]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

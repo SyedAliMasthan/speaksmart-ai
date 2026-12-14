@@ -6,6 +6,7 @@ import { AppDataProvider, useAppData } from "./data";
 import SignIn from "./SignIn";
 import { Welcome, Today, Call, Report, Practice, Progress, Profile, Message } from "./screens";
 import Warmup from "./Warmup";
+import Lesson from "./Lesson";
 import "./app.css";
 
 function Shell() {
@@ -41,6 +42,7 @@ function Shell() {
       <Routes>
         <Route path="/today" element={<Today />} />
         <Route path="/warmup" element={<Warmup />} />
+        <Route path="/lesson/:id" element={<Lesson />} />
         <Route path="/call/:id" element={<Call />} />
         <Route path="/report/:id" element={<Report />} />
         <Route path="/practice" element={<Practice />} />

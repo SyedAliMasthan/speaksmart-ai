@@ -130,13 +130,13 @@ export function useStartCall() {
   const navigate = useNavigate();
   const [starting, setStarting] = useState("");
   const [error, setError] = useState("");
-  const start = async (scenarioId, mode = "", style = "") => {
+  const start = async (scenarioId, mode = "", style = "", focusId = "") => {
     unlockAudio(); // the tap that starts a call also allows sound for the call
     if (starting) return;
     setStarting(mode || scenarioId);
     setError("");
     try {
-      navigate(`/call/${await startCall(scenarioId, mode, style)}`);
+      navigate(`/call/${await startCall(scenarioId, mode, style, focusId)}`);
     } catch (failure) {
       setError(failure.message);
       setStarting("");
@@ -247,11 +247,11 @@ export function Today() {
               {today.review && <span className="focus-aim">Lia starts with a quick review: {today.review.name}.</span>}
             </div>
           )}
-          {today.warmup?.suggested && lesson ? (
+          {today.lesson && !today.lesson.done && lesson && (today.warmup?.suggested || you.stage === "school") ? (
             <>
-              <Link className="btn light" to="/warmup" state={{ style }}>Warm up, then call</Link>
+              <Link className="btn light" to={`/lesson/${today.lesson.id}`}>Start with the lesson · 4 minutes</Link>
               <button type="button" className="link on-night light" onClick={() => start(today.scenario.id, "", style)} disabled={!!starting}>
-                {starting ? "Starting" : "Skip the warm-up"}
+                {starting ? "Starting" : "Skip to the call"}
               </button>
             </>
           ) : (
@@ -259,7 +259,7 @@ export function Today() {
               <button type="button" className="btn light" onClick={() => start(today.scenario.id, "", style)} disabled={!!starting}>
                 {starting ? "Starting" : lesson ? "Start call" : "Start talking"}
               </button>
-              {today.warmup && lesson && <Link className="link on-night light" to="/warmup" state={{ style }}>Warm up first: see today's pattern and say it</Link>}
+              {today.lesson && lesson && <Link className="link on-night light" to={`/lesson/${today.lesson.id}`}>{today.lesson.done ? "Do the lesson again" : "Do the 4-minute lesson first"}: {today.lesson.title}</Link>}
             </>
           )}
         </section>
@@ -293,7 +293,7 @@ export function Today() {
         {today.path && (
           <section className="card" aria-label="Your path">
             <div className="eyebrow">Your path · {today.path.level}</div>
-            <div className="card-title">{today.path.practised} of {today.path.total} topics practised</div>
+            <div className="card-title">{today.lesson ? `${today.lesson.finished} of ${today.lesson.total} lessons done · ` : ""}{today.path.practised} of {today.path.total} topics practised</div>
             <PathDots steps={today.path.steps} />
             <Link className="link" to="/progress">See your path</Link>
           </section>
@@ -1005,17 +1005,20 @@ export function Progress() {
             <h2 className="h2">Your path · {progress.path.level}</h2>
             <div className="list">
               {progress.path.steps.map((step, i) => (
-                <div key={step.id} className="row between">
+                <Link key={step.id} className="row between" to={`/lesson/${step.id}`}>
                   <span className="row" style={{ gap: 12 }}>
                     <span className={`step ${step.state} ${step.today ? "today" : ""}`} aria-hidden="true" />
-                    <span className="item-title">{i + 1}. {step.title}</span>
+                    <span>
+                      <span className="item-title">{i + 1}. {step.title}</span>
+                      <span className="item-sub">{step.lesson ? "Lesson done" : "Lesson · 4 minutes"}{step.today ? " · today's topic" : ""}</span>
+                    </span>
                   </span>
-                  <span className="small muted">{step.today ? "Today" : STEP_LABEL[step.state]}</span>
-                </div>
+                  <span className="small muted">{STEP_LABEL[step.state]}</span>
+                </Link>
               ))}
             </div>
             <p className="small muted">
-              A topic is practised once you have used its patterns in a call, and strong when you get them right. Today's topic changes each day.
+              Tap a topic to do its lesson. A topic is practised once you have used its patterns in a call, and strong when you get them right.
             </p>
           </>
         )}
@@ -1026,7 +1029,7 @@ export function Progress() {
               <b>{progress.points}</b>
             </div>
             <p className="small muted">
-              10 for every call, 2 each time you use a pattern correctly, 5 when you fix a sentence yourself, 3 for a repeat that sounds clear. Mistakes never cost points.
+5 for every lesson, 10 for every call, 2 each time you use a pattern correctly, 5 when you fix a sentence yourself, 3 for a repeat that sounds clear. Mistakes never cost points.
             </p>
           </section>
         )}

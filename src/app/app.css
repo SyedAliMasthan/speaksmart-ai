@@ -339,3 +339,19 @@ button.scenario { text-align: left; font-family: inherit; }
 .step.today { box-shadow: 0 0 0 3px var(--warn-tint), 0 0 0 5px var(--warn); }
 /* Warm-up card: the usual wrong sentence, shown struck through. */
 .wrong-line { font-size: 16px; color: var(--muted); text-decoration: line-through; }
+
+/* Lessons */
+.lesson-bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.lesson-bar span { display: block; height: 100%; border-radius: 99px; background: var(--primary); transition: width 0.3s ease; }
+.answer { min-height: 52px; padding: 12px 16px; border-radius: 16px; border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.35; text-align: left; cursor: pointer; }
+.answer[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-tint); }
+.answer.chip { min-height: 44px; padding: 8px 14px; text-align: center; }
+.answer.right { border-color: #1f7a4d; background: #e3f5ea; color: #14532d; }
+.answer.wrong { border-color: #b4233f; background: #fbe3e8; color: #8a1f38; }
+.answer:disabled { cursor: default; }
+.build-line { min-height: 64px; padding: 10px; border-radius: 16px; border: 2px dashed var(--line-strong); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap-line { font-size: 20px; font-weight: 700; line-height: 1.6; }
+.gap { display: inline-block; min-width: 72px; padding: 0 8px; margin: 0 4px; border-bottom: 3px solid var(--primary); color: var(--primary-deep); text-align: center; }
+.notice.good { background: #e3f5ea; color: #14532d; }
+.lesson-done { width: 72px; height: 72px; margin: 0 auto; border-radius: 50%; background: #e3f5ea; color: #1f7a4d; font-size: 40px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .lesson-bar span { transition: none; } }
