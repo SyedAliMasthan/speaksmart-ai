@@ -122,9 +122,9 @@ export async function record({ signal, onLevel = () => {}, idleMs = 0 } = {}) {
         }
       } else {
         if (!quietSince) quietSince = Date.now();
-        // 3.2 s of silence ends the answer. It was 2.5 s, which cut off learners
-        // who stop to think in the middle of a sentence; "Done" sends it sooner.
-        if (Date.now() - quietSince > 3200) return stop();
+        // 2.5 s of silence ends the answer. 3.2 s was tried so that a pause to think
+        // is not cut off, but it made every turn feel slow; "Done" sends it sooner.
+        if (Date.now() - quietSince > 2500) return stop();
       }
       frame = requestAnimationFrame(tick);
     }
