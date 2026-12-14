@@ -14,7 +14,7 @@ export const EXERCISES = {
   },
   "did-base-verb": {
     pairs: [{"wrong":"She didn't ate the cake yesterday.","right":"She didn't eat the cake yesterday."},{"wrong":"We didn't watched the new movie.","right":"We didn't watch the new movie."},{"wrong":"He didn't played football after school.","right":"He didn't play football after school."},{"wrong":"They didn't studied for the test.","right":"They didn't study for the test."}],
-    fills: [{"text":"We ___ eat dinner at six o'clock.","answer":"didn't","options":["didn't","did","doesn't"]}],
+    fills: [{"text":"We ___ eat dinner at six o'clock.","answer":"didn't","options":["didn't","did","doesn't"]},{"text":"She didn't ___ the bus this morning.","answer":"catch","options":["catch","caught","catching"]},{"text":"I didn't ___ any sweets after dinner.","answer":"eat","options":["eat","ate","eating"]}],
   },
   "stative-continuous": {
     pairs: [{"wrong":"She is liking ice cream.","right":"She likes ice cream."},{"wrong":"We are wanting to go home.","right":"We want to go home."},{"wrong":"He is knowing the route.","right":"He knows the route."},{"wrong":"I am having a book.","right":"I have a book."}],
@@ -22,11 +22,11 @@ export const EXERCISES = {
   },
   "habit-continuous": {
     pairs: [{"wrong":"She is eating cereal every morning.","right":"She eats cereal every morning."},{"wrong":"They are playing cricket on Sundays.","right":"They play cricket on Sundays."},{"wrong":"He is walking to school each day.","right":"He walks to school each day."},{"wrong":"We are studying maths after dinner.","right":"We study maths after dinner."}],
-    fills: [],
+    fills: [{"text":"I ___ to the market every Saturday.","answer":"go","options":["am going","go","is going"]},{"text":"We ___ pizza on Fridays.","answer":"order","options":["are ordering","order","is ordering"]},{"text":"They ___ movies on weekends.","answer":"watch","options":["are watching","watch","is watching"]}],
   },
   "future-after-when-if": {
     pairs: [{"wrong":"If she will study, she will pass the test.","right":"If she studies, she will pass the test."},{"wrong":"Before we will leave, we will finish dinner.","right":"Before we leave, we will finish dinner."},{"wrong":"When they will arrive, we will greet them.","right":"When they arrive, we will greet them."},{"wrong":"Until he will finish his homework, he cannot play.","right":"Until he finishes his homework, he cannot play."}],
-    fills: [],
+    fills: [{"text":"If she ___ late, she misses the bus.","answer":"is","options":["will be","was","is"]},{"text":"When they ___ home, they start dinner.","answer":"arrive","options":["will arrive","arrived","arrive"]}],
   },
   "would-for-will": {
     pairs: [{"wrong":"I would meet my friend after school tomorrow.","right":"I will meet my friend after school tomorrow."},{"wrong":"She would finish her homework tonight.","right":"She will finish her homework tonight."},{"wrong":"We would go to the market on Saturday.","right":"We will go to the market on Saturday."},{"wrong":"He would call you later this evening.","right":"He will call you later this evening."}],
@@ -42,7 +42,7 @@ export const EXERCISES = {
   },
   "third-person-s": {
     pairs: [{"wrong":"He play cricket after school.","right":"He plays cricket after school."},{"wrong":"She watch TV in the evening.","right":"She watches TV in the evening."},{"wrong":"He eat breakfast at seven.","right":"He eats breakfast at seven."},{"wrong":"She study maths for two hours.","right":"She studies maths for two hours."}],
-    fills: [],
+    fills: [{"text":"She ___ to the market every day.","answer":"goes","options":["goes","go","gone"]},{"text":"He ___ his bike after school.","answer":"rides","options":["rides","ride","rided"]},{"text":"It ___ loudly when it rains.","answer":"thunders","options":["thunders","thunder","thundered"]}],
   },
   "people-are": {
     pairs: [{"wrong":"People is waiting for the bus.","right":"People are waiting for the bus."},{"wrong":"People is playing cricket in the park.","right":"People are playing cricket in the park."},{"wrong":"People is buying vegetables at the market.","right":"People are buying vegetables at the market."},{"wrong":"People is laughing at the funny video.","right":"People are laughing at the funny video."}],
@@ -89,8 +89,8 @@ export const EXERCISES = {
     fills: [],
   },
   "discuss-about": {
-    pairs: [{"wrong":"She discussed about her weekend plans.","right":"She discussed her weekend plans."},{"wrong":"He mentioned about the movie yesterday.","right":"He mentioned the movie yesterday."},{"wrong":"They described about the festival activities.","right":"They described the festival activities."}],
-    fills: [],
+    pairs: [{"wrong":"She discussed about her weekend plans.","right":"She discussed her weekend plans."},{"wrong":"He mentioned about the movie yesterday.","right":"He mentioned the movie yesterday."},{"wrong":"They described about the festival activities.","right":"They described the festival activities."},{"wrong":"We discussed about the new game.","right":"We discussed the new game."}],
+    fills: [{"text":"We ___ the new movie last night.","answer":"discussed","options":["discussed","discussed about","discuss about"]},{"text":"They ___ the school fair in detail.","answer":"described","options":["described","described about","describe about"]}],
   },
   "married-with": {
     pairs: [{"wrong":"He is good in mathematics.","right":"He is good at mathematics."},{"wrong":"She is interested about music.","right":"She is interested in music."},{"wrong":"They are afraid on spiders.","right":"They are afraid of spiders."},{"wrong":"The plan depends of the weather.","right":"The plan depends on the weather."}],
@@ -101,7 +101,7 @@ export const EXERCISES = {
     fills: [{"text":"My holidays start ___ July.","answer":"in","options":["in","at","on"]},{"text":"We met ___ Tuesday night.","answer":"on","options":["on","at","in"]},{"text":"She finished the assignment ___ the morning.","answer":"in","options":["in","at","on"]}],
   },
   "tell-say": {
-    pairs: [{"wrong":"You told to the teacher you finished homework.","right":"You told the teacher you finished homework."}],
+    pairs: [{"wrong":"You told to the teacher you finished homework.","right":"You told the teacher you finished homework."},{"wrong":"She told to me that the bus was late.","right":"She told me that the bus was late."},{"wrong":"I told to my brother to bring the kite.","right":"I told my brother to bring the kite."},{"wrong":"We told to our friends about the movie.","right":"We told our friends about the movie."}],
     fills: [{"text":"He ___ me that the train left early.","answer":"told","options":["told","say","says"]},{"text":"She ___ to me that she liked the cake.","answer":"said","options":["said","tell","tells"]},{"text":"They ___ us to bring water for the picnic.","answer":"told","options":["told","say","says"]}],
   },
   "explain-me": {
@@ -129,7 +129,7 @@ export const EXERCISES = {
     fills: [{"text":"I play cricket ___ on weekends.","answer":"very much","options":["very much","much very","much"]},{"text":"We watch TV ___ in the evenings.","answer":"a lot","options":["a lot","lot a","lot"]},{"text":"He reads novels ___ during holidays.","answer":"very much","options":["very much","much very","much"]}],
   },
   "only-position": {
-    pairs: [],
+    pairs: [{"wrong":"We will meet tomorrow only.","right":"We will only meet tomorrow."}],
     fills: [],
   },
   "myself-intro": {
@@ -158,11 +158,11 @@ export const EXERCISES = {
   },
   "out-of-station": {
     pairs: [{"wrong":"She will be out of station tomorrow.","right":"She will be out of town tomorrow."},{"wrong":"We are out of station for the weekend.","right":"We are out of town for the weekend."},{"wrong":"He stayed out of station during holidays.","right":"He stayed out of town during holidays."},{"wrong":"They are out of station next week.","right":"They are out of town next week."}],
-    fills: [{"text":"She will be ___ tomorrow.","answer":"out of town","options":["out of town","out of station","out of city"]}],
+    fills: [{"text":"She will be ___ tomorrow.","answer":"out of town","options":["out of town","out of station","out of city"]},{"text":"My cousin will be ___ next week.","answer":"out of town","options":["out of town","out of station","out of city"]},{"text":"We are ___ for the school fair.","answer":"out of town","options":["out of town","out of station","out of city"]}],
   },
   "good-name": {
     pairs: [{"wrong":"What is your good name?","right":"What is your name?"},{"wrong":"Can you tell me your good name?","right":"Can you tell me your name?"},{"wrong":"Please write your good name here.","right":"Please write your name here."},{"wrong":"I forgot your good name yesterday.","right":"I forgot your name yesterday."}],
-    fills: [],
+    fills: [{"text":"Please write your ___ on the form.","answer":"name","options":["name","good name","proper name"]}],
   },
   "too-very": {
     pairs: [{"wrong":"The cake was too good.","right":"The cake was very good."},{"wrong":"Your drawing looks too good today.","right":"Your drawing looks very good today."},{"wrong":"The weather this weekend was too good.","right":"The weather this weekend was very good."},{"wrong":"The new song is too good for me.","right":"The new song is very good for me."}],
@@ -181,7 +181,7 @@ export const EXERCISES = {
     fills: [{"text":"Could you ___ me the notes from class?","answer":"bring","options":["bring","take","carry"]}],
   },
   "missing-be": {
-    pairs: [{"wrong":"I hungry after school.","right":"I am hungry after school."}],
+    pairs: [{"wrong":"I hungry after school.","right":"I am hungry after school."},{"wrong":"We happy to play cricket.","right":"We are happy to play cricket."},{"wrong":"He reading a book now.","right":"He is reading a book now."},{"wrong":"My sister studying for exams.","right":"My sister is studying for exams."}],
     fills: [{"text":"I ___ going to the market tomorrow.","answer":"am","options":["am","is","are"]},{"text":"The sky ___ cloudy this evening.","answer":"is","options":["is","am","are"]},{"text":"My friends ___ planning a picnic.","answer":"are","options":["are","am","is"]}],
   },
   "am-agree": {
@@ -194,7 +194,7 @@ export const EXERCISES = {
   },
   "some-any": {
     pairs: [{"wrong":"I don't have some cookies.","right":"I don't have any cookies."},{"wrong":"She bought any books.","right":"She bought some books."},{"wrong":"There are any oranges left.","right":"There are some oranges left."},{"wrong":"He didn't eat some vegetables.","right":"He didn't eat any vegetables."}],
-    fills: [{"text":"I haven't got ___ pencils.","answer":"any","options":["any","some","many"]}],
+    fills: [{"text":"I haven't got ___ pencils.","answer":"any","options":["any","some","many"]},{"text":"There aren't ___ apples left in the basket.","answer":"any","options":["any","some","no"]}],
   },
   "there-is-are": {
     pairs: [{"wrong":"There is many books on my desk.","right":"There are many books on my desk."},{"wrong":"There are a cat sleeping on the sofa.","right":"There is a cat sleeping on the sofa."},{"wrong":"There is five people waiting for the bus.","right":"There are five people waiting for the bus."},{"wrong":"There are an apple on the kitchen table.","right":"There is an apple on the kitchen table."}],
@@ -209,16 +209,16 @@ export const EXERCISES = {
     fills: [{"text":"I have ___ homework to do tonight.","answer":"a lot of","options":["a lot of","many","much"]},{"text":"We read ___ news every day.","answer":"a lot of","options":["a lot of","many","much"]},{"text":"He packed ___ luggage for the weekend.","answer":"a lot of","options":["a lot of","many","much"]}],
   },
   "possessive-s": {
-    pairs: [{"wrong":"This is my sister bag.","right":"This is my sister's bag."},{"wrong":"She loves reading her brother novel.","right":"She loves reading her brother's novel."}],
+    pairs: [{"wrong":"This is my sister bag.","right":"This is my sister's bag."},{"wrong":"She loves reading her brother novel.","right":"She loves reading her brother's novel."},{"wrong":"My mother car is red.","right":"My mother's car is red."},{"wrong":"We visited our aunt house yesterday.","right":"We visited our aunt's house yesterday."}],
     fills: [{"text":"They borrowed ___ neighbour's ladder.","answer":"our","options":["our","our's","ours"]},{"text":"Is this ___ teacher's pen?","answer":"your","options":["your","yours","your's"]}],
   },
   "this-these": {
     pairs: [{"wrong":"This books are on the table.","right":"These books are on the table."},{"wrong":"That apples look tasty today.","right":"Those apples look tasty today."},{"wrong":"These friend is coming over.","right":"This friend is coming over."},{"wrong":"This cookies smell delicious.","right":"These cookies smell delicious."}],
-    fills: [{"text":"___ cat is sleeping on the sofa.","answer":"This","options":["Those","These","This"]}],
+    fills: [{"text":"___ cat is sleeping on the sofa.","answer":"This","options":["Those","These","This"]},{"text":"___ cookies are fresh from the oven.","answer":"These","options":["These","This","That"]},{"text":"___ bottle of juice is on the table.","answer":"This","options":["This","These","Those"]}],
   },
   "at-home": {
-    pairs: [{"wrong":"We are in home now.","right":"We are at home now."}],
-    fills: [{"text":"He is waiting for you ___ the bus stop.","answer":"at","options":["at","in","by"]},{"text":"I will meet you ___ home after dinner.","answer":"at","options":["at","in","on"]}],
+    pairs: [{"wrong":"We are in home now.","right":"We are at home now."},{"wrong":"He is in home right now.","right":"He is at home right now."},{"wrong":"I left my bag in home yesterday.","right":"I left my bag at home yesterday."},{"wrong":"We are playing games in home today.","right":"We are playing games at home today."}],
+    fills: [{"text":"He is waiting for you ___ the bus stop.","answer":"at","options":["at","in","by"]},{"text":"I will meet you ___ home after dinner.","answer":"at","options":["at","in","on"]},{"text":"We will eat dinner ___ home tonight.","answer":"at","options":["at","in","on"]}],
   },
   "on-foot": {
     pairs: [{"wrong":"We go to school by walk.","right":"We go to school on foot."},{"wrong":"We travel on bus to the beach.","right":"We travel by bus to the beach."},{"wrong":"She goes to the shop on bus.","right":"She goes to the shop by bus."}],
@@ -226,7 +226,7 @@ export const EXERCISES = {
   },
   "lets-base": {
     pairs: [{"wrong":"Let's to eat dinner together.","right":"Let's eat dinner together."},{"wrong":"Let's to watch a movie tonight.","right":"Let's watch a movie tonight."},{"wrong":"Let's to play cricket after school.","right":"Let's play cricket after school."},{"wrong":"Let's to study for the test tomorrow.","right":"Let's study for the test tomorrow."}],
-    fills: [],
+    fills: [{"text":"Let's ___ our bikes after school.","answer":"ride","options":["ride","to ride","riding"]},{"text":"Let's ___ a picnic in the park tomorrow.","answer":"have","options":["have","to have","having"]},{"text":"Let's ___ some fresh fruit after dinner.","answer":"eat","options":["eat","to eat","eating"]}],
   },
   "this-morning": {
     pairs: [{"wrong":"Today morning I ate roti.","right":"This morning I ate roti."},{"wrong":"Today evening we watched a movie.","right":"This evening we watched a movie."},{"wrong":"Today afternoon I played cricket.","right":"This afternoon I played cricket."},{"wrong":"Today morning she studied maths.","right":"This morning she studied maths."}],
@@ -234,7 +234,7 @@ export const EXERCISES = {
   },
   "last-night": {
     pairs: [{"wrong":"Yesterday night we ate pizza after school.","right":"Last night we ate pizza after school."},{"wrong":"Yesterday night my brother played cricket in the garden.","right":"Last night my brother played cricket in the garden."},{"wrong":"Yesterday night I finished my homework early.","right":"Last night I finished my homework early."},{"wrong":"Yesterday night the family watched a comedy together.","right":"Last night the family watched a comedy together."}],
-    fills: [],
+    fills: [{"text":"___ the family played cards after dinner.","answer":"Last night","options":["Last night","Yesterday night","Tomorrow night"]},{"text":"___ the neighbours invited us for tea.","answer":"Last night","options":["Last night","Yesterday night","Next week"]}],
   },
   "ago-before": {
     pairs: [{"wrong":"He bought a bike two days before.","right":"He bought a bike two days ago."},{"wrong":"They moved to the new house five years before.","right":"They moved to the new house five years ago."},{"wrong":"We celebrated the festival three months before.","right":"We celebrated the festival three months ago."}],
@@ -246,7 +246,7 @@ export const EXERCISES = {
   },
   "like-ing": {
     pairs: [{"wrong":"She loves watch movies on weekends.","right":"She loves watching movies on weekends."},{"wrong":"I love read novels before bed.","right":"I love reading novels before bed."},{"wrong":"They like swim in the pool during holidays.","right":"They like swimming in the pool during holidays."},{"wrong":"My brother hates clean his room on Saturdays.","right":"My brother hates cleaning his room on Saturdays."}],
-    fills: [{"text":"She enjoys ___ music in the evening.","answer":"listening to","options":["listening to","listen","to listen"]}],
+    fills: [{"text":"She enjoys ___ music in the evening.","answer":"listening to","options":["listening to","listen","to listen"]},{"text":"He enjoys ___ books during holidays.","answer":"reading","options":["reading","to read","read"]}],
   },
   "bored-boring": {
     pairs: [{"wrong":"She felt boring during the game.","right":"She felt bored during the game."},{"wrong":"He was boring after the long walk.","right":"He was bored after the long walk."},{"wrong":"They felt boring because of the rain.","right":"They felt bored because of the rain."},{"wrong":"The book is bored me completely.","right":"The book bored me completely."}],
@@ -262,7 +262,7 @@ export const EXERCISES = {
   },
   "so-such": {
     pairs: [{"wrong":"He is so kind boy.","right":"He is such a kind boy."},{"wrong":"It was so bright day.","right":"It was such a bright day."},{"wrong":"She has so beautiful smile.","right":"She has such a beautiful smile."},{"wrong":"We had so tasty dinner.","right":"We had such a tasty dinner."}],
-    fills: [],
+    fills: [{"text":"The movie was ___ exciting that we stayed up late.","answer":"so","options":["so","such","quite"]}],
   },
   "although-but": {
     pairs: [{"wrong":"Although it was cold, but we played cricket.","right":"Although it was cold, we played cricket."},{"wrong":"Although the bus was late, but we arrived on time.","right":"Although the bus was late, we arrived on time."},{"wrong":"Although the food was spicy, but I liked it.","right":"Although the food was spicy, I liked it."},{"wrong":"Although it was Sunday, but the market was closed.","right":"Although it was Sunday, the market was closed."}],
@@ -321,11 +321,11 @@ export const EXERCISES = {
     fills: [{"text":"___ you ever tried Indian street food?","answer":"Have","options":["Did","Has","Have"]},{"text":"___ you ever visited a museum in your city?","answer":"Have","options":["Did","Has","Have"]},{"text":"___ you ever missed the school bus?","answer":"Have","options":["Did","Has","Have"]}],
   },
   "been-gone": {
-    pairs: [],
+    pairs: [{"wrong":"They have gone to their grandparents' house and returned.","right":"They have been to their grandparents' house and returned."}],
     fills: [],
   },
   "take-exam": {
-    pairs: [{"wrong":"We will sit the history exam next week.","right":"We will take the history exam next week."},{"wrong":"I am giving a quiz in class.","right":"I am taking a quiz in class."}],
+    pairs: [{"wrong":"We will sit the history exam next week.","right":"We will take the history exam next week."},{"wrong":"I am giving a quiz in class.","right":"I am taking a quiz in class."},{"wrong":"She is giving the science exam tomorrow.","right":"She is taking the science exam tomorrow."}],
     fills: [{"text":"They are ready to ___ the English quiz today.","answer":"take","options":["take","give","sit"]}],
   },
   "by-heart": {
@@ -350,11 +350,11 @@ export const EXERCISES = {
   },
   "reported-would": {
     pairs: [{"wrong":"She told me she will come tomorrow.","right":"She told me she would come tomorrow."},{"wrong":"They said they will join us for dinner.","right":"They said they would join us for dinner."},{"wrong":"The teacher announced he will give extra credit.","right":"The teacher announced he would give extra credit."},{"wrong":"She warned that the bus will arrive late.","right":"She warned that the bus would arrive late."}],
-    fills: [],
+    fills: [{"text":"They promised they ___ finish the game soon.","answer":"would","options":["would","will","can"]}],
   },
   "reported-question": {
     pairs: [{"wrong":"He asked where do I study.","right":"He asked where I studied."},{"wrong":"She wondered why does it rain today.","right":"She wondered why it rained today."},{"wrong":"Tom asked what did you eat for lunch.","right":"Tom asked what you ate for lunch."},{"wrong":"Maya asked how many books does she have.","right":"Maya asked how many books she had."}],
-    fills: [],
+    fills: [{"text":"She asked where ___ lived.","answer":"he","options":["he","does","did"]},{"text":"They asked what ___ ate for breakfast.","answer":"we","options":["we","do","did"]},{"text":"Ravi asked when ___ arrived.","answer":"the train","options":["the train","does","did"]}],
   },
   "extra-pronoun": {
     pairs: [{"wrong":"She has a cat which she loves it very much.","right":"She has a cat which she loves very much."},{"wrong":"He bought a bike which he rides it daily.","right":"He bought a bike which he rides daily."},{"wrong":"They watched a film that they liked it a lot.","right":"They watched a film that they liked a lot."},{"wrong":"She ate the cake that she baked it herself.","right":"She ate the cake that she baked herself."}],
@@ -381,7 +381,7 @@ export const EXERCISES = {
     fills: [{"text":"I wish I ___ a pet rabbit.","answer":"had","options":["have","had","has"]},{"text":"We all wish we ___ a bigger garden.","answer":"had","options":["have","had","has"]},{"text":"He wishes he ___ a bicycle for school.","answer":"had","options":["have","had","has"]}],
   },
   "third-conditional": {
-    pairs: [{"wrong":"If I ate breakfast, I would have felt stronger.","right":"If I had eaten breakfast, I would have felt stronger."},{"wrong":"If they saved money, they would have bought a bike.","right":"If they had saved money, they would have bought a bike."}],
+    pairs: [{"wrong":"If I ate breakfast, I would have felt stronger.","right":"If I had eaten breakfast, I would have felt stronger."},{"wrong":"If they saved money, they would have bought a bike.","right":"If they had saved money, they would have bought a bike."},{"wrong":"If she ate too much cake, she would have felt sick.","right":"If she had eaten too much cake, she would have felt sick."}],
     fills: [{"text":"If we ___ the tickets, we would have watched the play.","answer":"had bought","options":["had bought","bought","have bought"]},{"text":"If I ___ my homework, I would have understood the lesson.","answer":"had finished","options":["had finished","finished","have finished"]},{"text":"If you ___ the invitation, we would have celebrated together.","answer":"had accepted","options":["had accepted","accepted","have accepted"]}],
   },
   "had-better": {
@@ -418,7 +418,7 @@ export const EXERCISES = {
   },
   "prefer-than": {
     pairs: [{"wrong":"I prefer tea than coffee.","right":"I prefer tea to coffee."},{"wrong":"She prefers pizza than pasta.","right":"She prefers pizza to pasta."},{"wrong":"We prefer walking than cycling.","right":"We prefer walking to cycling."},{"wrong":"He prefers reading than watching TV.","right":"He prefers reading to watching TV."}],
-    fills: [],
+    fills: [{"text":"She prefers reading ___ writing.","answer":"to","options":["to","than","for"]},{"text":"He prefers pizza ___ pasta for dinner.","answer":"to","options":["to","than","instead"]}],
   },
   "according-to-me": {
     pairs: [],

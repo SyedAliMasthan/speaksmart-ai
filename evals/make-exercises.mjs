@@ -7,6 +7,7 @@
 //
 //   node evals/make-exercises.mjs <file with OPENROUTER_API_KEY=...>          only patterns that have no items yet
 //   node evals/make-exercises.mjs <file with OPENROUTER_API_KEY=...> --all    every pattern again
+//   node evals/make-exercises.mjs <file with OPENROUTER_API_KEY=...> --thin   add to patterns with fewer than 3 pairs or 2 gap items; nothing already there is changed
 //
 // Prints progress only; never prints the key.
 import { readFile, writeFile } from "node:fs/promises";
@@ -46,39 +47,39 @@ const words = (value) => clean(value).split(" ").length;
 const ADULT = /\b(work|working|works|worked|job|office|company|manager|colleague|interview|career|salary|boss|customer|client)\b/i;
 const usable = (sentence) => sentence && words(sentence) >= 4 && words(sentence) <= 12 && sentence.length <= 90 && !ADULT.test(sentence) && /^[A-Za-z0-9 ,.'’?!-]+$/.test(sentence);
 
-async function draft(mistake) {
+async function draft(mistake, have) {
   return ask("openai/gpt-oss-120b", [
     { role: "system", content: `You write short practice items for English learners in India, aged 12 to adult. Every sentence is about everyday life that a school student and an adult both know: home, family, friends, school or college, food, shopping, travel, weekends, hobbies. Never mention jobs, offices, managers, salaries or interviews. No real people or brands. Simple words, 5 to 10 words a sentence, British or neutral spelling, a full stop or question mark at the end.
 Return JSON {"pairs":[{"wrong":"...","right":"..."}],"fills":[{"text":"...","answer":"...","options":["...","...","..."]}]}.
 pairs: 7 items. "wrong" contains exactly the mistake described and no other mistake; "right" is the same sentence corrected, changing as few words as possible.
 fills: 5 items. "text" is a correct sentence with exactly one gap written as ___ ; "answer" is the only option that makes it correct; "options" has exactly three entries, the answer and two others that would each make this same kind of mistake. Options are one to three words each.
-Do not reuse the model sentences.` },
-    { role: "user", content: JSON.stringify({ grammar_point: patternName(mistake.id), rule: mistake.rule, model_wrong: mistake.wrong, model_right: mistake.right }) },
+Do not reuse the model sentences${have.pairs.length || have.fills.length ? " or any sentence in already_written" : ""}.` },
+    { role: "user", content: JSON.stringify({ grammar_point: patternName(mistake.id), rule: mistake.rule, model_wrong: mistake.wrong, model_right: mistake.right, ...(have.pairs.length || have.fills.length ? { already_written: [...have.pairs.map((p) => p.right), ...have.fills.map((f) => f.text)] } : {}) }) },
   ], 0.6, 2500);
 }
 
-async function build(mistake) {
-  const raw = await draft(mistake);
-  const pairs = [];
-  const fills = [];
+async function build(mistake, have = { pairs: [], fills: [] }) {
+  const raw = await draft(mistake, have);
+  const pairs = [...have.pairs];
+  const fills = [...have.fills];
   for (const item of Array.isArray(raw?.pairs) ? raw.pairs : []) {
     const wrong = clean(item?.wrong), right = clean(item?.right);
     // Punctuation alone is not a grammar mistake, and a doubled word is a typing slip, not the pattern.
     const letters = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     if (!usable(wrong) || !usable(right) || letters(wrong) === letters(right) || /\b(\w+) \1\b/i.test(wrong) || pairs.some((p) => p.right === right)) continue;
     const [bad, good] = await Promise.all([flagged(wrong), flagged(right)]);
+    if (pairs.length >= 4) break;
     if (bad === true && good === false) pairs.push({ wrong, right });
-    if (pairs.length === 4) break;
   }
   for (const item of Array.isArray(raw?.fills) ? raw.fills : []) {
     const text = clean(item?.text), answer = clean(item?.answer);
     const options = [...new Set((Array.isArray(item?.options) ? item.options : []).map(clean).filter(Boolean))];
-    if ((text.match(/___/g) || []).length !== 1 || options.length !== 3 || !options.includes(answer) || options.some((o) => words(o) > 3)) continue;
+    if (fills.length >= 3) break;
+    if (fills.some((f) => f.text === text) || (text.match(/___/g) || []).length !== 1 || options.length !== 3 || !options.includes(answer) || options.some((o) => words(o) > 3)) continue;
     const filled = (option) => text.replace("___", option);
     if (!usable(filled(answer))) continue;
     const verdicts = await Promise.all(options.map((option) => flagged(filled(option))));
     if (options.every((option, i) => (option === answer ? verdicts[i] === false : verdicts[i] === true))) fills.push({ text, answer, options });
-    if (fills.length === 3) break;
   }
   return { id: mistake.id, pairs, fills, drafted: { pairs: raw?.pairs?.length || 0, fills: raw?.fills?.length || 0 } };
 }
@@ -87,11 +88,13 @@ async function build(mistake) {
 let existing = {};
 try { existing = (await import("../shared/exercises.js")).EXERCISES; } catch { existing = {}; }
 const redo = process.argv.includes("--all");
-const todo = COMMON_MISTAKES.filter((mistake) => redo || !existing[mistake.id]);
+const thin = process.argv.includes("--thin");
+const isThin = (bank) => bank.pairs.length < 3 || bank.fills.length < 2;
+const todo = COMMON_MISTAKES.filter((mistake) => redo || !existing[mistake.id] || (thin && isThin(existing[mistake.id])));
 console.log(`${todo.length} patterns to write, ${COMMON_MISTAKES.length - todo.length} kept as they are\n`);
 const results = COMMON_MISTAKES.filter((mistake) => !todo.includes(mistake)).map((mistake) => ({ id: mistake.id, pairs: existing[mistake.id].pairs, fills: existing[mistake.id].fills, kept: true }));
 for (let i = 0; i < todo.length; i += 4) {
-  const batch = await Promise.all(todo.slice(i, i + 4).map(build));
+  const batch = await Promise.all(todo.slice(i, i + 4).map((mistake) => build(mistake, !redo && existing[mistake.id] ? existing[mistake.id] : undefined)));
   for (const made of batch) {
     results.push(made);
     console.log(`${made.id.padEnd(24)} pairs ${made.pairs.length}/${made.drafted.pairs}   fills ${made.fills.length}/${made.drafted.fills}`);

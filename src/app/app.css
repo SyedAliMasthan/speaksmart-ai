@@ -354,4 +354,10 @@ button.scenario { text-align: left; font-family: inherit; }
 .gap { display: inline-block; min-width: 72px; padding: 0 8px; margin: 0 4px; border-bottom: 3px solid var(--primary); color: var(--primary-deep); text-align: center; }
 .notice.good { background: #e3f5ea; color: #14532d; }
 .lesson-done { width: 72px; height: 72px; margin: 0 auto; border-radius: 50%; background: #e3f5ea; color: #1f7a4d; font-size: 40px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
-@media (prefers-reduced-motion: reduce) { .lesson-bar span { transition: none; } }
+.notice.pop { animation: pop 0.35s ease; }
+.lesson-done { animation: pop 0.5s ease; }
+@keyframes pop { 0% { transform: scale(0.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.confetti span { position: absolute; top: -16px; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: confetti 1.9s ease-in forwards; }
+@keyframes confetti { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(85vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .lesson-bar span { transition: none; } .notice.pop, .lesson-done { animation: none; } .confetti { display: none; } }

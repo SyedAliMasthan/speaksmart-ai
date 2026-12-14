@@ -4,12 +4,16 @@ import { useAppData } from "./data";
 import { useStartCall } from "./screens";
 import { SayCard } from "./Warmup";
 import { STAGE_MAP } from "./views";
+import { play, setSoundsOn, soundsOn } from "./sounds";
 import { LESSON_POINTS, isRight, lessonFor } from "../../shared/lesson.js";
 
 // A lesson: one topic in small steps. See the rule, tap the right sentence,
 // build one, fill a gap; then say the sentences aloud; then use them with Lia.
 // A wrong answer costs nothing: the right one is shown and the step comes back
-// once more at the end.
+// once more at the end. Small sounds mark right, wrong and the finish; the
+// learner can turn them off.
+const CHEERS = ["Correct!", "Nice!", "That's it!", "Well done!", "Spot on!"];
+const CONFETTI = Array.from({ length: 18 }, (_, i) => i);
 export default function Lesson() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -27,6 +31,8 @@ export default function Lesson() {
   const [sayIndex, setSayIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
+  const [row, setRow] = useState(0); // right answers in a row
+  const [sound, setSound] = useState(soundsOn);
 
   if (!lesson) {
     return (
@@ -43,6 +49,7 @@ export default function Lesson() {
 
   const finish = async () => {
     setPhase("finished");
+    play("done");
     try {
       await completeLesson(lesson.id);
     } catch (failure) {
@@ -57,7 +64,9 @@ export default function Lesson() {
     const answer = step.type === "build" ? given.map((i) => step.words[i]) : given;
     const ok = isRight(step, answer);
     if (!ok) setMistakes((value) => value + 1);
-    setChecked({ ok });
+    setRow((value) => (ok ? value + 1 : 0));
+    play(ok ? "right" : "wrong");
+    setChecked({ ok, cheer: CHEERS[(done + mistakes) % CHEERS.length] });
   };
   const next = () => {
     const rest = queue.slice(1);
@@ -80,6 +89,9 @@ export default function Lesson() {
       <div className="row between">
         <button type="button" className="link" onClick={() => navigate("/today")} disabled={busy}>Close</button>
         <span className="small muted">{lesson.title}</span>
+        <button type="button" className="link" aria-pressed={sound} onClick={() => { setSoundsOn(!sound); setSound(!sound); }} disabled={busy}>
+          {sound ? "Sound on" : "Sound off"}
+        </button>
       </div>
       <div className="lesson-bar" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Lesson progress">
         <span style={{ width: `${progress}%` }} />
@@ -91,6 +103,9 @@ export default function Lesson() {
     return (
       <main className="screen roomy" style={{ gap: 16 }}>
         {header}
+        <div className="confetti" aria-hidden="true">
+          {CONFETTI.map((i) => <span key={i} style={{ left: `${(i * 53) % 100}%`, animationDelay: `${(i % 6) * 0.12}s`, background: ["#f59e0b", "#1f7a4d", "#2563eb", "#db2777"][i % 4] }} />)}
+        </div>
         <div className="stack" style={{ gap: 8, textAlign: "center", marginTop: 24 }}>
           <div className="lesson-done" aria-hidden="true">✓</div>
           <h1 className="h1">Lesson complete</h1>
@@ -120,7 +135,7 @@ export default function Lesson() {
       <main className="screen roomy" style={{ gap: 16 }}>
         {header}
         <h1 className="h1" style={{ fontSize: 24 }}>Now say it</h1>
-        <SayCard key={card.id} card={{ id: card.id, name: card.name, right: card.right }} onBusy={setBusy} />
+        <SayCard key={card.id} card={{ id: card.id, name: card.name, right: card.right }} onBusy={setBusy} onResult={(ok) => play(ok ? "right" : "wrong")} />
         <div className="stack push" style={{ gap: 8 }}>
           <button type="button" className="btn" onClick={nextSay} disabled={busy}>
             {sayIndex + 1 < lesson.say.length ? "Next" : "Finish the lesson"}
@@ -200,8 +215,8 @@ export default function Lesson() {
         </>
       )}
       {checked && (
-        <p className={`notice ${checked.ok ? "good" : "bad"}`} role="status">
-          {checked.ok ? "Correct!" : `Not quite. The right answer: ${step.answer}`}
+        <p className={`notice ${checked.ok ? "good pop" : "bad"}`} role="status">
+          {checked.ok ? `${checked.cheer}${row >= 3 ? ` ${row} in a row.` : ""}` : `Not quite. The right answer: ${step.answer}`}
         </p>
       )}
       <div className="stack push" style={{ gap: 8 }}>
