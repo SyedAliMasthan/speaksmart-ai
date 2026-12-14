@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAppData } from "./data";
 import { useStartCall } from "./screens";
 import { SayCard } from "./Warmup";
+import { LiaFace } from "./Lia";
 import { STAGE_MAP } from "./views";
 import { play, setSoundsOn, soundsOn } from "./sounds";
 import { LESSON_POINTS, isRight, lessonFor } from "../../shared/lesson.js";
@@ -107,7 +108,7 @@ export default function Lesson() {
           {CONFETTI.map((i) => <span key={i} style={{ left: `${(i * 53) % 100}%`, animationDelay: `${(i % 6) * 0.12}s`, background: ["#f59e0b", "#1f7a4d", "#2563eb", "#db2777"][i % 4] }} />)}
         </div>
         <div className="stack" style={{ gap: 8, textAlign: "center", marginTop: 24 }}>
-          <div className="lesson-done" aria-hidden="true">✓</div>
+          <div className="lesson-done"><LiaFace size={104} mood="happy" /></div>
           <h1 className="h1">Lesson complete</h1>
           <p className="muted">
             {mistakes === 0 ? "Every answer right the first time." : `${mistakes} to look at again, and you got there.`} +{LESSON_POINTS} points.
@@ -214,18 +215,31 @@ export default function Lesson() {
           </div>
         </>
       )}
-      {checked && (
-        <p className={`notice ${checked.ok ? "good pop" : "bad"}`} role="status">
-          {checked.ok ? `${checked.cheer}${row >= 3 ? ` ${row} in a row.` : ""}` : `Not quite. The right answer: ${step.answer}`}
-        </p>
+      {!checked && (
+        <div className="stack push" style={{ gap: 8 }}>
+          {step.type === "see" ? (
+            <button type="button" className="btn big" onClick={next}>Continue</button>
+          ) : (
+            <button type="button" className="btn big" onClick={check} disabled={!ready}>Check</button>
+          )}
+        </div>
       )}
-      <div className="stack push" style={{ gap: 8 }}>
-        {step.type === "see" || checked ? (
-          <button type="button" className="btn" onClick={next}>Continue</button>
-        ) : (
-          <button type="button" className="btn" onClick={check} disabled={!ready}>Check</button>
-        )}
-      </div>
+      {/* The result slides up from the bottom, with the one button that moves on. */}
+      {checked && (
+        <>
+          <div className="sheet-space" />
+          <div className={`sheet ${checked.ok ? "good" : "bad"}`}>
+            <div className="row" style={{ gap: 12, alignItems: "center" }} role="status">
+              <LiaFace size={56} mood={checked.ok ? "happy" : "oops"} />
+              <div className="stack" style={{ gap: 2 }}>
+                <span className="sheet-title">{checked.ok ? `${checked.cheer}${row >= 3 ? ` ${row} in a row.` : ""}` : "Not quite"}</span>
+                {!checked.ok && <span className="sheet-answer">Right answer: <b>{step.answer}</b></span>}
+              </div>
+            </div>
+            <button type="button" className="btn big" onClick={next}>Continue</button>
+          </div>
+        </>
+      )}
     </main>
   );
 }

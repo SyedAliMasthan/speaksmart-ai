@@ -7,6 +7,7 @@ import { liaPace, speakingMeasures } from "../../shared/learning.js";
 import { coach, request } from "../coach/api";
 import { playback, testTone, unlockAudio } from "../coach/voice";
 import useConversation from "../coach/useConversation";
+import { LiaFace } from "./Lia";
 
 // Lia's mark: a circle with three voice bars.
 export function Orb({ size = 36, variant = "", live = false }) {
@@ -147,12 +148,6 @@ export function useStartCall() {
 
 // How the learner wants today's call to go. Asked before every call, because
 // the right call for a tired evening is not the right call for a good morning.
-const STYLES = [
-  ["talk", "Just talk", "A relaxed chat about anything. Lia does not stop you; the fixes wait for your report."],
-  ["lesson", "Today's lesson", "Today's topic, with hints and corrections as you go."],
-  ["push", "Push me", "Harder questions and longer answers."],
-];
-
 // A one-line form to tell Lia your name.
 function NameCard() {
   const { saveAbout } = useAppData();
@@ -211,8 +206,9 @@ export function Today() {
   const { views, live, you } = useAppData();
   const { today } = views;
   const { start, starting, error } = useStartCall();
-  const [style, setStyle] = useState("lesson");
-  const lesson = style !== "talk";
+  const lessonFirst = !!today.lesson && !today.lesson.done;
+  const call = (mode = "", style = "lesson") => start(today.scenario.id, mode, style);
+  const title = today.focus?.title || today.scenario.title;
   return (
     <>
       <main className="screen">
@@ -223,53 +219,83 @@ export function Today() {
             {today.points > 0 && <span className="pill word">{today.points} points</span>}
           </span>
         </div>
-        <section className="card hero" aria-label="Today's call">
-          <Orb size={64} variant="inverse" />
-          <div className="label" style={{ color: "#d9dafb" }}>Today's call with Lia</div>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{today.scenario.title}</div>
-          <p style={{ fontSize: 14, lineHeight: 1.5, color: "#e4e5fc" }}>
-            About {today.scenario.minutes} minutes. Lia asks, you answer by voice, and you get a report at the end.
-          </p>
-          <div className="stack" style={{ gap: 8 }} role="group" aria-label="How are you today?">
-            <span className="focus-label" style={{ color: "#d9dafb" }}>How are you today?</span>
-            <div className="choices c3">
-              {STYLES.map(([id, label]) => (
-                <button key={id} type="button" className="choice" aria-pressed={style === id} onClick={() => setStyle(id)}>{label}</button>
-              ))}
-            </div>
-            <span style={{ fontSize: 13, lineHeight: 1.45, color: "#e4e5fc" }}>{STYLES.find(([id]) => id === style)[2]}</span>
+        {/* One thing to do today, and one button to start it. */}
+        <section className="card hero today-hero" aria-label="Today">
+          <LiaFace size={92} mood="idle" ring />
+          <div className="label" style={{ color: "#d9dafb" }}>
+            {lessonFirst ? "Today · a 4-minute lesson, then a call with Lia" : `Today · a ${today.scenario.minutes}-minute call with Lia`}
           </div>
-          {today.focus && lesson && (
-            <div className="focus-note">
-              <span className="focus-label">Today's focus</span>
-              <span className="focus-title">{today.focus.title}</span>
-              <span className="focus-aim">{today.focus.aim}</span>
-              {today.review && <span className="focus-aim">Lia starts with a quick review: {today.review.name}.</span>}
-            </div>
-          )}
-          {today.lesson && !today.lesson.done && lesson && (today.warmup?.suggested || you.stage === "school") ? (
+          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{title}</div>
+          {today.focus && <p style={{ fontSize: 14, lineHeight: 1.5, color: "#e4e5fc" }}>{today.focus.aim}</p>}
+          {lessonFirst ? (
             <>
-              <Link className="btn light" to={`/lesson/${today.lesson.id}`}>Start with the lesson · 4 minutes</Link>
-              <button type="button" className="link on-night light" onClick={() => start(today.scenario.id, "", style)} disabled={!!starting}>
+              <Link className="btn light big" to={`/lesson/${today.lesson.id}`}>Start</Link>
+              <button type="button" className="link on-night light center" onClick={() => call()} disabled={!!starting}>
                 {starting ? "Starting" : "Skip to the call"}
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="btn light" onClick={() => start(today.scenario.id, "", style)} disabled={!!starting}>
-                {starting ? "Starting" : lesson ? "Start call" : "Start talking"}
+              <button type="button" className="btn light big" onClick={() => call()} disabled={!!starting}>
+                {starting ? "Starting" : "Start the call"}
               </button>
-              {today.lesson && lesson && <Link className="link on-night light" to={`/lesson/${today.lesson.id}`}>{today.lesson.done ? "Do the lesson again" : "Do the 4-minute lesson first"}: {today.lesson.title}</Link>}
+              {today.lesson && <Link className="link on-night light center" to={`/lesson/${today.lesson.id}`}>Do the lesson again</Link>}
             </>
           )}
         </section>
+        {error && <p role="alert" className="notice bad">{error}</p>}
         {live && !you.stage && <StageCard />}
         {live && !today.name && <NameCard />}
-        {today.plan?.length > 0 && (
-          <section className="card" aria-label="Your plan">
-            <div className="eyebrow">Your plan{today.goal ? ` · ${today.goal.days === 0 ? "your goal date is today" : `${today.goal.days} day${today.goal.days === 1 ? "" : "s"} to your goal date`}` : ""}</div>
-            <div className="card-title">Next for you</div>
-            <div className="stack" style={{ gap: 10 }}>
+        {today.path && (
+          <section className="stack" style={{ gap: 14 }} aria-label="Your path">
+            <div>
+              <h2 className="h2">Your path · {today.path.level}</h2>
+              <p className="small muted">
+                {today.lesson ? `${today.lesson.finished} of ${today.lesson.total} lessons done. ` : ""}Tap any circle to do its lesson.
+              </p>
+            </div>
+            <PathMap steps={today.path.steps} />
+          </section>
+        )}
+        <details className="more">
+          <summary>More ways to practise</summary>
+          <div className="list">
+            <button type="button" className="row between" onClick={() => call("", "talk")} disabled={!!starting}>
+              <span><span className="item-title">Just talk</span><span className="item-sub">A relaxed chat. Lia does not stop you; the fixes wait for your report.</span></span>
+            </button>
+            <button type="button" className="row between" onClick={() => call("", "push")} disabled={!!starting}>
+              <span><span className="item-title">Push me</span><span className="item-sub">Harder questions and longer answers.</span></span>
+            </button>
+            {today.retell && (
+              <button type="button" className="row between" onClick={() => call("retell")} disabled={!!starting}>
+                <span><span className="item-title">Tell the same story, better</span><span className="item-sub">{today.retell.line}</span></span>
+              </button>
+            )}
+            {today.levelCheck?.due && (
+              <button type="button" className="row between" onClick={() => call("level")} disabled={!!starting}>
+                <span>
+                  <span className="item-title">{today.levelCheck.last ? "Check your level again" : "Find your real level"}</span>
+                  <span className="item-sub">
+                    Six questions, easiest first. Lia does not correct you until the end.
+                    {today.levelCheck.last ? ` Last result: ${today.levelCheck.last.level}, ${today.levelCheck.last.when.toLowerCase()}.` : ""}
+                  </span>
+                </span>
+              </button>
+            )}
+            {today.warmupCount > 0 && (
+              <Link className="row between" to="/practice">
+                <span><span className="item-title">Say {today.warmupCount} corrected sentence{today.warmupCount === 1 ? "" : "s"} again</span><span className="item-sub">Earlier fixes · 2 minutes</span></span>
+              </Link>
+            )}
+            {today.lastReport && (
+              <Link className="row between" to={`/report/${today.lastReport.id}`}>
+                <span><span className="item-title">{today.lastReport.label}</span><span className="item-sub">{today.lastReport.text}</span></span>
+              </Link>
+            )}
+          </div>
+          {today.plan?.length > 0 && (
+            <div className="stack" style={{ gap: 8, marginTop: 14 }}>
+              <div className="eyebrow">Next for you{today.goal ? ` · ${today.goal.days === 0 ? "your goal date is today" : `${today.goal.days} day${today.goal.days === 1 ? "" : "s"} to your goal date`}` : ""}</div>
               {today.plan.map((topic, i) => (
                 <div key={topic.id}>
                   <span className="item-title">{i + 1}. {topic.title}</span>
@@ -277,59 +303,8 @@ export function Today() {
                 </div>
               ))}
             </div>
-            <p className="small muted">Chosen from your own calls: what you slip on comes first.</p>
-          </section>
-        )}
-        {today.retell && (
-          <section className="card">
-            <div className="eyebrow">Tell it again · about 5 minutes</div>
-            <div className="card-title">Tell the same story, better</div>
-            <p className="small muted">{today.retell.line} Telling it a second time is one of the quickest ways to sound more fluent.</p>
-            <button type="button" className="link" onClick={() => start(today.scenario.id, "retell")} disabled={!!starting}>
-              {starting === "retell" ? "Starting" : "Tell it again"}
-            </button>
-          </section>
-        )}
-        {today.path && (
-          <section className="card" aria-label="Your path">
-            <div className="eyebrow">Your path · {today.path.level}</div>
-            <div className="card-title">{today.lesson ? `${today.lesson.finished} of ${today.lesson.total} lessons done · ` : ""}{today.path.practised} of {today.path.total} topics practised</div>
-            <PathDots steps={today.path.steps} />
-            <Link className="link" to="/progress">See your path</Link>
-          </section>
-        )}
-        {error && <p role="alert" className="notice bad">{error}</p>}
-        {today.levelCheck?.due && (
-          <section className="card">
-            <div className="eyebrow">Level check · about 5 minutes</div>
-            <div className="card-title">
-              {today.levelCheck.last ? "Time to check your level again" : "Find your real level"}
-            </div>
-            <p className="small muted">
-              Six questions, easiest first. Lia does not correct you until the end.
-              {today.levelCheck.last ? ` Last result: ${today.levelCheck.last.level}, ${today.levelCheck.last.when.toLowerCase()}.` : ""}
-            </p>
-            <button type="button" className="link" onClick={() => start(today.scenario.id, "level")} disabled={!!starting}>
-              {starting === "level" ? "Starting" : "Start level check"}
-            </button>
-          </section>
-        )}
-        {today.warmupCount > 0 && (
-          <section className="card">
-            <div className="eyebrow">Earlier fixes · 2 minutes</div>
-            <div className="card-title">
-              Say {today.warmupCount} corrected sentence{today.warmupCount === 1 ? "" : "s"} again
-            </div>
-            <Link className="link" to="/practice">Practise them</Link>
-          </section>
-        )}
-        {today.lastReport && (
-          <section className="card">
-            <div className="eyebrow">{today.lastReport.label}</div>
-            <div className="card-title">{today.lastReport.text}</div>
-            <Link className="link" to={`/report/${today.lastReport.id}`}>Open report</Link>
-          </section>
-        )}
+          )}
+        </details>
         {today.allowance && (
           <p className="small muted" style={{ textAlign: "center" }}>
             {today.allowance.left} of {today.allowance.perDay} free minutes left today
@@ -342,14 +317,26 @@ export function Today() {
 }
 
 const STEP_LABEL = { strong: "Strong", practised: "Practised", new: "Not started" };
-// One dot for each topic on the learner's path; today's has a ring.
-function PathDots({ steps }) {
+// The learner's topics as a winding path of round buttons. A tick means the
+// lesson is done; today's topic is the large one.
+const PATH_SHIFT = [0, 34, 56, 34, 0, -34, -56, -34];
+function PathMap({ steps }) {
   return (
-    <div className="path" role="img" aria-label={steps.map((step) => `${step.title}: ${step.today ? "today, " : ""}${STEP_LABEL[step.state]}`).join("; ")}>
-      {steps.map((step) => (
-        <span key={step.id} className={`step ${step.state} ${step.today ? "today" : ""}`} title={step.title} />
+    <ol className="pathmap">
+      {steps.map((step, i) => (
+        <li key={step.id} style={{ "--shift": `${PATH_SHIFT[i % PATH_SHIFT.length]}px` }}>
+          <Link className={`node ${step.state} ${step.lesson ? "done" : ""} ${step.today ? "today" : ""}`} to={`/lesson/${step.id}`}>
+            <span className="node-disc" aria-hidden="true">{step.lesson ? "✓" : i + 1}</span>
+            <span className="node-text">
+              <span className="item-title">{step.title}</span>
+              <span className="item-sub">
+                {step.today ? "Today's topic · " : ""}{step.lesson ? "Lesson done" : "Lesson · 4 minutes"}{step.state === "strong" ? " · Strong" : ""}
+              </span>
+            </span>
+          </Link>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -359,7 +346,7 @@ function clock(seconds) {
   return `${m}:${s}`;
 }
 
-function CallFrame({ title, seconds, status, live, children, controls }) {
+function CallFrame({ title, seconds, status, live, mood = "idle", children, controls }) {
   return (
     <main className="screen roomy" style={{ gap: 20 }}>
       <div className="row between call-top">
@@ -367,8 +354,8 @@ function CallFrame({ title, seconds, status, live, children, controls }) {
         <span className="timer" aria-label="Call time">{clock(seconds)}</span>
       </div>
       <div className="call-stage">
-        <div className="ring">
-          <Orb size={124} variant="call" live={live} />
+        <div className={`ring ${live ? "live" : ""}`}>
+          <LiaFace size={136} mood={mood} />
         </div>
         <h1 className="h1" style={{ fontSize: 22 }} aria-live="polite">{status}</h1>
       </div>
@@ -408,6 +395,7 @@ function SampleCall() {
       seconds={seconds}
       status={thinking ? "Lia is thinking" : "Your turn"}
       live={thinking}
+      mood={thinking ? "thinking" : "idle"}
       controls={
         <>
           <button type="button" className="call-btn primary" disabled>Speak</button>
@@ -535,6 +523,7 @@ function LiveCall({ sessionId }) {
       seconds={call.seconds}
       status={state === "ready" && call.idle ? "Tap Speak when you are ready" : CALL_STATUS[state] || "Your turn"}
       live={recording || state === "speaking"}
+      mood={recording ? "listening" : state === "speaking" ? "speaking" : waiting ? "thinking" : "idle"}
       controls={
         <>
           <button type="button" className="call-btn primary" aria-pressed={recording} onClick={speak} disabled={waiting}>
