@@ -221,7 +221,7 @@ export function Today() {
         </div>
         {/* One thing to do today, and one button to start it. */}
         <section className="card hero today-hero" aria-label="Today">
-          <LiaFace size={92} mood="idle" ring />
+          <LiaFace size={104} mood="idle" band="#14162b" />
           <div className="label" style={{ color: "#d9dafb" }}>
             {lessonFirst ? "Today · a 4-minute lesson, then a call with Lia" : `Today · a ${today.scenario.minutes}-minute call with Lia`}
           </div>
@@ -356,7 +356,7 @@ function CallFrame({ title, seconds, status, live, mood = "idle", children, cont
       </div>
       <div className="call-stage">
         <div className={`ring ${live ? "live" : ""}`}>
-          <LiaFace size={136} mood={mood} />
+          <LiaFace size={140} mood={mood} />
         </div>
         <h1 className="h1" style={{ fontSize: 22 }} aria-live="polite">{status}</h1>
       </div>

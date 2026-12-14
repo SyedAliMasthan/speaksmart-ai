@@ -363,8 +363,9 @@ button.scenario { text-align: left; font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { .lesson-bar span { transition: none; } .notice.pop, .lesson-done { animation: none; } .confetti { display: none; } }
 
 /* Lia's face */
-.lia { display: inline-flex; flex: none; border-radius: 50%; }
-.lia.ring { box-shadow: 0 0 0 4px #fff; }
+.lia { display: inline-flex; flex: none; }
+.lia-ear { transition: transform 0.3s ease; }
+.lia.happy .lia-ear { transition-timing-function: cubic-bezier(0.3, 1.6, 0.5, 1); }
 .lia svg { display: block; }
 .lia-eyes, .lia-mouth { transform-box: fill-box; transform-origin: center; }
 .lia-eyes { animation: lia-blink 4.2s infinite; }
@@ -411,7 +412,7 @@ button.scenario { text-align: left; font-family: inherit; }
 .sheet-answer { font-size: 15px; line-height: 1.4; }
 .sheet-space { height: 170px; flex: none; }
 @keyframes sheet-up { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
-@media (prefers-reduced-motion: reduce) { .lia-eyes, .lia.speaking .lia-mouth, .lia.happy, .ring.live, .sheet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lia-ear { transition: none; } .lia-eyes, .lia.speaking .lia-mouth, .lia.happy, .ring.live, .sheet { animation: none; } }
 .more .list { border: 0; border-radius: 0; background: none; }
 .more .list > *:last-child { border-bottom: 0; }
 .more .list a:hover, .more .list a:first-child, .more .list a:last-child { border-radius: 0; background: none; }
