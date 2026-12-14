@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { speechParts } from '../shared/speech.js';
 import { createCoachService, COACH_ROUTES } from './coach/service.mjs';
 import { HttpError, authenticate, consumeQuota, bearerToken, readJson, boundedJson, createLimiter, securityHeaders } from './security.mjs';
 import { LESSONS } from '../shared/lessons.js';
@@ -81,6 +82,7 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
         return reply(200, result);
       }
       let providerUrl, options, hear, audioBytes = 0, audioType = '';
+      let spoken = null;
       if (req.url === '/api/chat') {
         const messages = validateChat(body);
         if (!config.groqKey) throw new HttpError(503, 'AI practice is temporarily unavailable.');
@@ -96,8 +98,12 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
           if (body.pace !== undefined && (typeof body.pace !== 'number' || !(body.pace >= 0.7 && body.pace <= 1.2))) throw new HttpError(400, 'Invalid speaking speed.');
           const pace = body.pace === undefined ? 0.95 : Math.round(body.pace * 100) / 100;
           providerUrl = 'https://api.sarvam.ai/text-to-speech';
-          options = { method: 'POST', headers: { 'Content-Type': 'application/json', 'api-subscription-key': config.sarvamKey },
-            body: JSON.stringify({ inputs: [body.text], target_language_code: body.language || 'en-IN', speaker: 'priya', model: 'bulbul:v3', pace }) };
+          const voice = (text, extra = {}) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', 'api-subscription-key': config.sarvamKey },
+            body: JSON.stringify({ inputs: [text], target_language_code: body.language || 'en-IN', speaker: 'priya', model: 'bulbul:v3', pace, ...extra }) });
+          options = voice(body.text);
+          // In a call the reply is made in two parts as small MP3s and sent as each
+          // is ready, so Lia starts speaking after her first sentence is made.
+          if (body.parts === true) spoken = speechParts(body.text).map(text => voice(text, { output_audio_codec: 'mp3' }));
         } else {
           const type = typeof body.mimeType === 'string' ? body.mimeType.split(';')[0] : '';
           if (!AUDIO_TYPES.has(type) || typeof body.audio !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.audio) || body.audio.length % 4 !== 0) throw new HttpError(400, 'Invalid recording.');
@@ -118,6 +124,24 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
         }
       }
       await consumeQuota(token, config, fetchImpl);
+      if (spoken) {
+        const audioOf = async part => {
+          const made = await upstream(providerUrl, part, 8000000);
+          if (!Array.isArray(made.audios) || typeof made.audios[0] !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(made.audios[0])) throw new HttpError(502, 'Invalid voice response.');
+          return made.audios[0];
+        };
+        const jobs = spoken.map(audioOf);
+        for (const job of jobs.slice(1)) job.catch(() => {});
+        // If the first part fails nothing has been sent yet, and the usual error goes back.
+        const first = await jobs[0];
+        res.writeHead(200, { ...securityHeaders(config.origin), 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
+        res.write(`${JSON.stringify({ audio: first, type: 'audio/mpeg' })}\n`);
+        for (const job of jobs.slice(1)) {
+          try { res.write(`${JSON.stringify({ audio: await job, type: 'audio/mpeg' })}\n`); }
+          catch { res.write(`${JSON.stringify({ error: 'The rest could not be spoken.' })}\n`); break; }
+        }
+        return res.end();
+      }
       const data = await upstream(providerUrl, options, req.url === '/api/voice/speak' ? 8000000 : 1000000);
       if (req.url === '/api/chat') {
         let parsed;

@@ -255,9 +255,9 @@ export function unlockAudio() {
   }
 }
 
-export function playback(base64) {
+export function playback(base64, type = "audio/wav") {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
   // Before any tap has unlocked the shared element, a fresh one is the only option.
   const audio = sharedAudio || new Audio();
   const id = ++playing;

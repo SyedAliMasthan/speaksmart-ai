@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { coach, request } from "./api";
+import { coach, request, speakInParts } from "./api";
 import { playback, record, toBase64, toWav } from "./voice";
 import { awaitingRepeat } from "../../shared/learning.js";
 // options.pace(transcript, speech) may return how fast Lia should speak (see
@@ -109,26 +109,50 @@ export default function useConversation(sessionId, options = {}) {
     }, 1000);
     return () => clearInterval(timer);
   }, [session?.id, session?.status]);
+  // Lia's reply arrives as one or two pieces of sound. The first plays as soon
+  // as it is here; the second follows it without the learner waiting for both.
   async function speakText(text, controller) {
     setState("speaking");
-    const { audio } = await request(
-      "voice/speak",
+    const waiting = [];
+    let wake = null;
+    let ended = false;
+    let failure = null;
+    const nudge = () => { const go = wake; wake = null; go?.(); };
+    speakInParts(
       {
         text: text.slice(0, 600),
         language: "en-IN",
         ...(settings.current.pace ? { pace: settings.current.pace(current.current?.transcript || [], speech.current) } : {}),
       },
       controller.signal,
-    );
-    if (controller.signal.aborted) return;
-    const player = playback(audio);
-    sound.current = player;
-    const result = await player.done;
-    sound.current = null;
-    if (result === "blocked")
-      throw new Error(
-        "Audio could not play. Your tutor’s reply is available in the transcript.",
-      );
+      (part) => { waiting.push(part); nudge(); },
+    ).then(() => { ended = true; nudge(); }, (error) => { failure = error; ended = true; nudge(); });
+    let played = 0;
+    for (;;) {
+      if (!waiting.length && !ended) await new Promise((resolve) => { wake = resolve; });
+      if (controller.signal.aborted) return;
+      const part = waiting.shift();
+      if (!part) {
+        if (ended) {
+          // Nothing could be spoken at all: say so. If only the second part
+          // failed, the words are still on screen.
+          if (failure && !played) throw failure;
+          return;
+        }
+        continue;
+      }
+      const player = playback(part.audio, part.type);
+      sound.current = player;
+      const result = await player.done;
+      sound.current = null;
+      if (result === "blocked")
+        throw new Error(
+          "Audio could not play. Your tutor’s reply is available in the transcript.",
+        );
+      // The learner tapped to answer: the rest is not spoken.
+      if (result === "stopped") return;
+      played += 1;
+    }
   }
   // native = { language, original } when the learner spoke another language and
   // `text` is the English the app made of it.

@@ -134,3 +134,46 @@ test('English speech is written down as said and never sent for translation', as
   assert.equal(r.data.text, 'i have went there yesterday'); assert.equal(r.data.original, undefined);
   assert.equal(r.calls.filter(c => String(c.url).includes('speech-to-text')).length, 1);
 });
+
+test('in a call Lia\'s voice comes back in two parts, as small MP3s, for one unit of quota', async t => {
+  const calls = [];
+  let release;
+  const second = new Promise(resolve => { release = resolve; });
+  const app = createApp(config, { logger: { error() {} }, fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: userId, email_confirmed_at: '2026-01-01' });
+    if (url.endsWith('/consume_ai_quota')) return Response.json(true);
+    const sent = JSON.parse(options.body);
+    if (sent.inputs[0].startsWith('What')) await second; // the rest is slower than the first sentence
+    return Response.json({ audios: [sent.inputs[0].startsWith('What') ? 'BBBB' : 'AAAA'] });
+  } });
+  app.listen(0, '127.0.0.1'); await once(app, 'listening');
+  t.after(() => { app.closeAllConnections(); app.close(); });
+  const response = await fetch(`http://127.0.0.1:${app.address().port}/api/voice/speak`, { method: 'POST',
+    headers: { Origin: config.origin, Authorization: 'Bearer test.user.token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'That sounds like a lovely morning. What do you talk about on the way?', parts: true }) });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /ndjson/);
+  assert.equal(response.headers.get('x-accel-buffering'), 'no');
+  const reader = response.body.getReader();
+  const first = new TextDecoder().decode((await reader.read()).value);
+  assert.deepEqual(JSON.parse(first), { audio: 'AAAA', type: 'audio/mpeg' }, 'the first sentence arrives before the rest is made');
+  release();
+  let rest = '';
+  for (;;) { const { done, value } = await reader.read(); if (done) break; rest += new TextDecoder().decode(value); }
+  assert.deepEqual(JSON.parse(rest), { audio: 'BBBB', type: 'audio/mpeg' });
+  const voice = calls.filter(c => String(c.url).includes('text-to-speech')).map(c => JSON.parse(c.options.body));
+  assert.deepEqual(voice.map(v => v.inputs[0]).sort(), ['That sounds like a lovely morning.', 'What do you talk about on the way?']);
+  assert.ok(voice.every(v => v.output_audio_codec === 'mp3'));
+  assert.equal(calls.filter(c => c.url.endsWith('/consume_ai_quota')).length, 1);
+});
+test('a failed first part is an ordinary error, a one-sentence reply is one part, and without parts nothing changes', async t => {
+  let r = await request(t, { path: '/api/voice/speak', body: { text: 'Hello there. How are you today, my friend?', parts: true }, providerStatus: 500 });
+  assert.equal(r.response.status, 502);
+  r = await request(t, { path: '/api/voice/speak', body: { text: 'Hello there', parts: true }, providerBody: { audios: ['AAAA'] } });
+  assert.deepEqual(r.data, { audio: 'AAAA', type: 'audio/mpeg' });
+  assert.equal(r.calls.filter(c => String(c.url).includes('text-to-speech')).length, 1);
+  r = await request(t, { path: '/api/voice/speak', body: { text: 'Hello there. How are you today, my friend?' }, providerBody: { audios: ['AAAA'] } });
+  assert.deepEqual(r.data, { audio: 'AAAA' });
+  assert.equal(JSON.parse(r.calls.at(-1).options.body).output_audio_codec, undefined);
+});
