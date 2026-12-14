@@ -112,7 +112,7 @@ test("the path lists the level's topics and how each stands", async () => {
   const { learningPath } = await import("../shared/learning.js");
   const map = { "habit-continuous": { status: "learning" }, "third-person-s": { status: "strong" }, "myself-intro": { status: "mastered" }, "missing-article": { status: "strong" } };
   const path = learningPath("Getting started", "gs-routine", map);
-  assert.equal(path.length, 8);
+  assert.equal(path.length, 14);
   assert.deepEqual(path.slice(0, 3).map((step) => [step.id, step.state, step.today]), [
     ["gs-introduce", "strong", false],
     ["gs-routine", "practised", true],

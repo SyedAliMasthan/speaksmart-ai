@@ -157,7 +157,7 @@ test("Today and Progress carry the path, points and warm-up", async () => {
   const views = liveViews(overview);
   assert.equal(views.today.points, 10 + 4 + 5);
   assert.equal(views.progress.points, views.today.points);
-  assert.equal(views.today.path.total, 8);
+  assert.equal(views.today.path.total, 14);
   assert.equal(views.today.path.level, "Beginner");
   assert.ok(views.today.path.practised >= 1);
   assert.equal(views.today.path.steps.filter((step) => step.today).length, 1);
@@ -168,5 +168,5 @@ test("Today and Progress carry the path, points and warm-up", async () => {
   const none = liveViews({ ...overview, focus: null, sessions: [] });
   assert.equal(none.today.warmup, null);
   assert.equal(none.today.points, 0);
-  assert.ok(SAMPLE_VIEWS.today.path.steps.length === 8 && SAMPLE_VIEWS.today.warmup.cards.length > 0);
+  assert.ok(SAMPLE_VIEWS.today.path.steps.length >= 8 && SAMPLE_VIEWS.today.warmup.cards.length > 0);
 });

@@ -180,4 +180,252 @@ export const EXERCISES = {
     pairs: [],
     fills: [{"text":"Could you ___ me the notes from class?","answer":"bring","options":["bring","take","carry"]}],
   },
+  "missing-be": {
+    pairs: [{"wrong":"I hungry after school.","right":"I am hungry after school."}],
+    fills: [{"text":"I ___ going to the market tomorrow.","answer":"am","options":["am","is","are"]},{"text":"The sky ___ cloudy this evening.","answer":"is","options":["is","am","are"]},{"text":"My friends ___ planning a picnic.","answer":"are","options":["are","am","is"]}],
+  },
+  "am-agree": {
+    pairs: [{"wrong":"She am agree with the plan.","right":"She agrees with the plan."},{"wrong":"We am agree that it is late.","right":"We agree that it is late."},{"wrong":"They am agree on the colour.","right":"They agree on the colour."},{"wrong":"He am agree with my choice.","right":"He agrees with my choice."}],
+    fills: [{"text":"My brother ___ agree with the idea.","answer":"doesn't","options":["doesn't","am","is"]},{"text":"She ___ agree that it was tasty.","answer":"doesn't","options":["doesn't","am","is"]},{"text":"They ___ agree on the route.","answer":"don't","options":["don't","am","is"]}],
+  },
+  "much-many": {
+    pairs: [{"wrong":"There are much books on the shelf.","right":"There are many books on the shelf."},{"wrong":"She didn't have many water left.","right":"She didn't have much water left."},{"wrong":"How many sugar do you want in your tea?","right":"How much sugar do you want in your tea?"},{"wrong":"There isn’t many time to waste.","right":"There isn’t much time to waste."}],
+    fills: [{"text":"How ___ apples do you want?","answer":"many","options":["many","much","a few"]},{"text":"We need ___ chairs for the party.","answer":"many","options":["many","much","few"]}],
+  },
+  "some-any": {
+    pairs: [{"wrong":"I don't have some cookies.","right":"I don't have any cookies."},{"wrong":"She bought any books.","right":"She bought some books."},{"wrong":"There are any oranges left.","right":"There are some oranges left."},{"wrong":"He didn't eat some vegetables.","right":"He didn't eat any vegetables."}],
+    fills: [{"text":"I haven't got ___ pencils.","answer":"any","options":["any","some","many"]}],
+  },
+  "there-is-are": {
+    pairs: [{"wrong":"There is many books on my desk.","right":"There are many books on my desk."},{"wrong":"There are a cat sleeping on the sofa.","right":"There is a cat sleeping on the sofa."},{"wrong":"There is five people waiting for the bus.","right":"There are five people waiting for the bus."},{"wrong":"There are an apple on the kitchen table.","right":"There is an apple on the kitchen table."}],
+    fills: [{"text":"There ___ several songs playing on the radio.","answer":"are","options":["are","is","was"]},{"text":"There ___ two tickets for the movie tonight.","answer":"are","options":["are","is","was"]},{"text":"There ___ a new student in our class.","answer":"is","options":["is","are","were"]}],
+  },
+  "irregular-plural": {
+    pairs: [{"wrong":"The childrens are playing outside.","right":"The children are playing outside."},{"wrong":"Many peoples gathered at the park.","right":"Many people gathered at the park."},{"wrong":"Two womens bought ice cream together.","right":"Two women bought ice cream together."},{"wrong":"My brother broke his foots yesterday.","right":"My brother broke his feet yesterday."}],
+    fills: [{"text":"The ___ were laughing loudly in the playground.","answer":"children","options":["children","childrens","child"]},{"text":"Many ___ came to the market on Saturday.","answer":"people","options":["people","peoples","person"]},{"text":"She brushed her ___ before bedtime.","answer":"teeth","options":["teeth","teeths","tooth"]}],
+  },
+  "hair-homework": {
+    pairs: [{"wrong":"She has many homeworks to finish.","right":"She has a lot of homework to finish."},{"wrong":"We read many news every morning.","right":"We read a lot of news every morning."},{"wrong":"He bought many luggage for the trip.","right":"He bought a lot of luggage for the trip."},{"wrong":"My brother has many homeworks this week.","right":"My brother has a lot of homework this week."}],
+    fills: [{"text":"I have ___ homework to do tonight.","answer":"a lot of","options":["a lot of","many","much"]},{"text":"We read ___ news every day.","answer":"a lot of","options":["a lot of","many","much"]},{"text":"He packed ___ luggage for the weekend.","answer":"a lot of","options":["a lot of","many","much"]}],
+  },
+  "possessive-s": {
+    pairs: [{"wrong":"This is my sister bag.","right":"This is my sister's bag."},{"wrong":"She loves reading her brother novel.","right":"She loves reading her brother's novel."}],
+    fills: [{"text":"They borrowed ___ neighbour's ladder.","answer":"our","options":["our","our's","ours"]},{"text":"Is this ___ teacher's pen?","answer":"your","options":["your","yours","your's"]}],
+  },
+  "this-these": {
+    pairs: [{"wrong":"This books are on the table.","right":"These books are on the table."},{"wrong":"That apples look tasty today.","right":"Those apples look tasty today."},{"wrong":"These friend is coming over.","right":"This friend is coming over."},{"wrong":"This cookies smell delicious.","right":"These cookies smell delicious."}],
+    fills: [{"text":"___ cat is sleeping on the sofa.","answer":"This","options":["Those","These","This"]}],
+  },
+  "at-home": {
+    pairs: [{"wrong":"We are in home now.","right":"We are at home now."}],
+    fills: [{"text":"He is waiting for you ___ the bus stop.","answer":"at","options":["at","in","by"]},{"text":"I will meet you ___ home after dinner.","answer":"at","options":["at","in","on"]}],
+  },
+  "on-foot": {
+    pairs: [{"wrong":"We go to school by walk.","right":"We go to school on foot."},{"wrong":"We travel on bus to the beach.","right":"We travel by bus to the beach."},{"wrong":"She goes to the shop on bus.","right":"She goes to the shop by bus."}],
+    fills: [{"text":"They came home ___ bus after the match.","answer":"by","options":["by","on","with"]},{"text":"We went to the park ___ bus because it was far.","answer":"by","options":["by","on","with"]}],
+  },
+  "lets-base": {
+    pairs: [{"wrong":"Let's to eat dinner together.","right":"Let's eat dinner together."},{"wrong":"Let's to watch a movie tonight.","right":"Let's watch a movie tonight."},{"wrong":"Let's to play cricket after school.","right":"Let's play cricket after school."},{"wrong":"Let's to study for the test tomorrow.","right":"Let's study for the test tomorrow."}],
+    fills: [],
+  },
+  "this-morning": {
+    pairs: [{"wrong":"Today morning I ate roti.","right":"This morning I ate roti."},{"wrong":"Today evening we watched a movie.","right":"This evening we watched a movie."},{"wrong":"Today afternoon I played cricket.","right":"This afternoon I played cricket."},{"wrong":"Today morning she studied maths.","right":"This morning she studied maths."}],
+    fills: [],
+  },
+  "last-night": {
+    pairs: [{"wrong":"Yesterday night we ate pizza after school.","right":"Last night we ate pizza after school."},{"wrong":"Yesterday night my brother played cricket in the garden.","right":"Last night my brother played cricket in the garden."},{"wrong":"Yesterday night I finished my homework early.","right":"Last night I finished my homework early."},{"wrong":"Yesterday night the family watched a comedy together.","right":"Last night the family watched a comedy together."}],
+    fills: [],
+  },
+  "ago-before": {
+    pairs: [{"wrong":"He bought a bike two days before.","right":"He bought a bike two days ago."},{"wrong":"They moved to the new house five years before.","right":"They moved to the new house five years ago."},{"wrong":"We celebrated the festival three months before.","right":"We celebrated the festival three months ago."}],
+    fills: [{"text":"He started learning guitar ___ months ago.","answer":"six","options":["six","six before","six later"]},{"text":"They visited the museum ___ weeks ago.","answer":"two","options":["two","two before","two later"]},{"text":"She finished her project ___ days ago.","answer":"four","options":["four","four before","four later"]}],
+  },
+  "say-age": {
+    pairs: [{"wrong":"He have fifteen years old.","right":"He is fifteen years old."},{"wrong":"They is ten years old.","right":"They are ten years old."},{"wrong":"I am twenty five years.","right":"I am twenty-five years old."},{"wrong":"My brother have thirty years.","right":"My brother is thirty years old."}],
+    fills: [{"text":"My cousin ___ twenty years old.","answer":"is","options":["is","are","am"]},{"text":"The twins ___ twelve years old.","answer":"are","options":["are","is","am"]},{"text":"I ___ sixteen years old.","answer":"am","options":["am","is","are"]}],
+  },
+  "like-ing": {
+    pairs: [{"wrong":"She loves watch movies on weekends.","right":"She loves watching movies on weekends."},{"wrong":"I love read novels before bed.","right":"I love reading novels before bed."},{"wrong":"They like swim in the pool during holidays.","right":"They like swimming in the pool during holidays."},{"wrong":"My brother hates clean his room on Saturdays.","right":"My brother hates cleaning his room on Saturdays."}],
+    fills: [{"text":"She enjoys ___ music in the evening.","answer":"listening to","options":["listening to","listen","to listen"]}],
+  },
+  "bored-boring": {
+    pairs: [{"wrong":"She felt boring during the game.","right":"She felt bored during the game."},{"wrong":"He was boring after the long walk.","right":"He was bored after the long walk."},{"wrong":"They felt boring because of the rain.","right":"They felt bored because of the rain."},{"wrong":"The book is bored me completely.","right":"The book bored me completely."}],
+    fills: [{"text":"The movie was ___ for the whole class.","answer":"boring","options":["bored","boring","bore"]},{"text":"She felt ___ after waiting for an hour.","answer":"bored","options":["bored","boring","bore"]},{"text":"The teacher found the lesson ___ .","answer":"boring","options":["bored","boring","bore"]}],
+  },
+  "superlative-double": {
+    pairs: [{"wrong":"He is the most tallest boy in my class.","right":"He is the tallest boy in my class."},{"wrong":"She bought the most newest dress yesterday.","right":"She bought the newest dress yesterday."},{"wrong":"This is the most biggest cake I have ever seen.","right":"This is the biggest cake I have ever seen."},{"wrong":"It was the most fastest train to the town.","right":"It was the fastest train to the town."}],
+    fills: [{"text":"The ___ mountain we climbed was beautiful.","answer":"tallest","options":["tallest","most tallest","most tall"]},{"text":"She wore the ___ dress to the party.","answer":"most beautiful","options":["most beautiful","most most beautiful","most beautifuller"]},{"text":"That was the ___ book I have ever read.","answer":"best","options":["best","most best","most better"]}],
+  },
+  "as-as": {
+    pairs: [{"wrong":"The tree looks tall as the house.","right":"The tree looks as tall as the house."},{"wrong":"She is tall as her sister.","right":"She is as tall as her sister."},{"wrong":"Our dog is tall as the neighbour's cat.","right":"Our dog is as tall as the neighbour's cat."},{"wrong":"He is tall as his father was.","right":"He is as tall as his father was."}],
+    fills: [{"text":"My friend is ___ tall as his brother.","answer":"as","options":["as","very","too"]},{"text":"The cake looks ___ tall as the cupcakes.","answer":"as","options":["as","much","more"]},{"text":"The statue stands ___ tall as the tree.","answer":"as","options":["as","almost","nearly"]}],
+  },
+  "so-such": {
+    pairs: [{"wrong":"He is so kind boy.","right":"He is such a kind boy."},{"wrong":"It was so bright day.","right":"It was such a bright day."},{"wrong":"She has so beautiful smile.","right":"She has such a beautiful smile."},{"wrong":"We had so tasty dinner.","right":"We had such a tasty dinner."}],
+    fills: [],
+  },
+  "although-but": {
+    pairs: [{"wrong":"Although it was cold, but we played cricket.","right":"Although it was cold, we played cricket."},{"wrong":"Although the bus was late, but we arrived on time.","right":"Although the bus was late, we arrived on time."},{"wrong":"Although the food was spicy, but I liked it.","right":"Although the food was spicy, I liked it."},{"wrong":"Although it was Sunday, but the market was closed.","right":"Although it was Sunday, the market was closed."}],
+    fills: [],
+  },
+  "because-so": {
+    pairs: [{"wrong":"Because it rained, so we stayed inside.","right":"Because it rained, we stayed inside."},{"wrong":"Because she was hungry, so she ate quickly.","right":"Because she was hungry, she ate quickly."},{"wrong":"Because the bus was late, so I missed class.","right":"Because the bus was late, I missed class."},{"wrong":"Because the cake burnt, so we threw it away.","right":"Because the cake burnt, we threw it away."}],
+    fills: [],
+  },
+  "despite-of": {
+    pairs: [{"wrong":"Despite of the traffic, we arrived early.","right":"Despite the traffic, we arrived early."},{"wrong":"Despite of his advice, I tried it.","right":"Despite his advice, I tried it."},{"wrong":"Despite of the long walk, we were tired.","right":"Despite the long walk, we were tired."},{"wrong":"Despite of the bright lights, I slept well.","right":"Despite the bright lights, I slept well."}],
+    fills: [{"text":"___ the rain, we went to the market.","answer":"Despite","options":["Despite of","In spite","Despite"]},{"text":"___ the noise, she finished her homework.","answer":"In spite of","options":["In spite","Despite of","In spite of"]},{"text":"___ his warning, they entered the dark house.","answer":"Despite","options":["Despite of","In spite","Despite"]}],
+  },
+  "reach-to": {
+    pairs: [{"wrong":"She entered to the house quietly.","right":"She entered the house quietly."},{"wrong":"They reached to the bus stop early.","right":"They reached the bus stop early."},{"wrong":"He attended to the lecture yesterday.","right":"He attended the lecture yesterday."},{"wrong":"We reached to the market before noon.","right":"We reached the market before noon."}],
+    fills: [{"text":"She ___ the park after school.","answer":"reached","options":["reached","reached to","reached at"]},{"text":"They ___ the cinema at 7 pm.","answer":"entered","options":["entered","entered to","entered at"]},{"text":"He ___ the maths lesson yesterday.","answer":"attended","options":["attended","attended to","attended at"]}],
+  },
+  "request-for": {
+    pairs: [{"wrong":"I requested for extra help.","right":"I requested extra help."},{"wrong":"We demanded for a later bus.","right":"We demanded a later bus."},{"wrong":"He requested for a seat near the window.","right":"He requested a seat near the window."},{"wrong":"They ordered for two tickets.","right":"They ordered two tickets."}],
+    fills: [{"text":"She ___ extra napkins.","answer":"requested","options":["requested","requested for","ordered for"]},{"text":"We ___ a table by the window.","answer":"ordered","options":["ordered","ordered for","demanded for"]},{"text":"He ___ a longer break.","answer":"demanded","options":["demanded","demanded for","requested for"]}],
+  },
+  "listen-to": {
+    pairs: [{"wrong":"We will listen the teacher.","right":"We will listen to the teacher."},{"wrong":"He likes to listen podcasts.","right":"He likes to listen to podcasts."},{"wrong":"Kids should listen music quietly.","right":"Kids should listen to music quietly."},{"wrong":"Can you listen my story?","right":"Can you listen to my story?"}],
+    fills: [],
+  },
+  "good-at": {
+    pairs: [{"wrong":"He is good in cricket.","right":"He is good at cricket."},{"wrong":"She is interested on music.","right":"She is interested in music."},{"wrong":"They are afraid from spiders.","right":"They are afraid of spiders."},{"wrong":"I am proud about my marks.","right":"I am proud of my marks."}],
+    fills: [{"text":"He is ___ at swimming.","answer":"good","options":["good","interested","afraid"]},{"text":"She is ___ in painting.","answer":"interested","options":["interested","proud","bad"]},{"text":"They are ___ of heights.","answer":"afraid","options":["afraid","good","proud"]}],
+  },
+  "enjoy-ing": {
+    pairs: [{"wrong":"I enjoy to play cricket on weekends.","right":"I enjoy playing cricket on weekends."},{"wrong":"She finishes to write her homework early.","right":"She finishes writing her homework early."},{"wrong":"We avoid to eat sweets after dinner.","right":"We avoid eating sweets after dinner."},{"wrong":"They enjoy to watch movies together.","right":"They enjoy watching movies together."}],
+    fills: [{"text":"He finishes ___ his homework before dinner.","answer":"doing","options":["doing","to do","do"]},{"text":"We avoid ___ sugary snacks after school.","answer":"eating","options":["eating","to eat","eat"]},{"text":"They enjoy ___ together on weekends.","answer":"playing","options":["playing","to play","play"]}],
+  },
+  "make-do": {
+    pairs: [{"wrong":"I did a noise in the hallway.","right":"I made a noise in the hallway."},{"wrong":"She did a decision about the trip.","right":"She made a decision about the trip."},{"wrong":"We made our homework yesterday.","right":"We did our homework yesterday."},{"wrong":"He made an exercise after school.","right":"He did an exercise after school."}],
+    fills: [{"text":"She ___ a decision about the movie.","answer":"made","options":["made","did","does"]},{"text":"We ___ a noise during the test.","answer":"made","options":["made","did","do"]},{"text":"He ___ his best in the race.","answer":"did","options":["did","made","make"]}],
+  },
+  "used-to": {
+    pairs: [{"wrong":"She use to walk to school early.","right":"She used to walk to school early."},{"wrong":"We use to eat mangoes in summer.","right":"We used to eat mangoes in summer."},{"wrong":"He use to play cricket after classes.","right":"He used to play cricket after classes."},{"wrong":"My brother use to stay at my house.","right":"My brother used to stay at my house."}],
+    fills: [{"text":"She ___ ride her bike to the park.","answer":"used to","options":["used to","use to","used"]},{"text":"We ___ visit the library every Saturday.","answer":"used to","options":["used to","use to","use"]},{"text":"He ___ watch cartoons after dinner.","answer":"used to","options":["used to","use to","used"]}],
+  },
+  "was-doing-when": {
+    pairs: [{"wrong":"I was reading when the phone rang, I am eating.","right":"I was reading when the phone rang, I was eating."},{"wrong":"My brother was sleeping, he are reading a comic.","right":"My brother was sleeping, he was reading a comic."},{"wrong":"The cat was sleeping on the sofa, it are dreaming.","right":"The cat was sleeping on the sofa, it was dreaming."}],
+    fills: [{"text":"She ___ cooking dinner when the doorbell rang.","answer":"was","options":["was","is","am"]},{"text":"I ___ reading a comic when the lights went out.","answer":"was","options":["was","are","am"]},{"text":"They ___ playing cards when the power flickered.","answer":"were","options":["were","is","am"]}],
+  },
+  "enough-position": {
+    pairs: [{"wrong":"My brother is not enough strong for the game.","right":"My brother is not strong enough for the game."},{"wrong":"The cake is not enough sweet for me.","right":"The cake is not sweet enough for me."},{"wrong":"She felt not enough cold after swimming.","right":"She felt not cold enough after swimming."},{"wrong":"The room is not enough big for guests.","right":"The room is not big enough for guests."}],
+    fills: [],
+  },
+  "yet-already": {
+    pairs: [{"wrong":"She didn't eat breakfast yet.","right":"She hasn't eaten breakfast yet."},{"wrong":"We didn't see that movie already.","right":"We have already seen that movie."},{"wrong":"I didn't hear the news already.","right":"I have already heard the news."}],
+    fills: [{"text":"I ___ finished my homework yet.","answer":"haven't","options":["haven't","didn't","wasn't"]},{"text":"We ___ visited the museum already.","answer":"have","options":["have","did","was"]},{"text":"They ___ started their trip yet.","answer":"haven't","options":["haven't","didn't","wasn't"]}],
+  },
+  "have-you-ever": {
+    pairs: [],
+    fills: [{"text":"___ you ever tried Indian street food?","answer":"Have","options":["Did","Has","Have"]},{"text":"___ you ever visited a museum in your city?","answer":"Have","options":["Did","Has","Have"]},{"text":"___ you ever missed the school bus?","answer":"Have","options":["Did","Has","Have"]}],
+  },
+  "been-gone": {
+    pairs: [],
+    fills: [],
+  },
+  "take-exam": {
+    pairs: [{"wrong":"We will sit the history exam next week.","right":"We will take the history exam next week."},{"wrong":"I am giving a quiz in class.","right":"I am taking a quiz in class."}],
+    fills: [{"text":"They are ready to ___ the English quiz today.","answer":"take","options":["take","give","sit"]}],
+  },
+  "by-heart": {
+    pairs: [{"wrong":"He by-hearted the recipe yesterday.","right":"He learned the recipe by heart yesterday."},{"wrong":"We by-hearted the verses for the play.","right":"We learned the verses by heart for the play."},{"wrong":"She by-hearted every line of the dialogue.","right":"She learned every line of the dialogue by heart."},{"wrong":"They by-hearted the map before the trip.","right":"They learned the map by heart before the trip."}],
+    fills: [{"text":"She memorised the poem ___ .","answer":"by heart","options":["by heart","by-hearted","by hearted"]},{"text":"We remembered the list ___ before shopping.","answer":"by heart","options":["by heart","by-hearted","by hearted"]},{"text":"He recited the chant ___ during the ceremony.","answer":"by heart","options":["by heart","by-hearted","by hearted"]}],
+  },
+  "mug-up": {
+    pairs: [{"wrong":"I need to mug up the recipe tonight.","right":"I need to memorise the recipe tonight."},{"wrong":"She will mug up the poem for the recital.","right":"She will memorise the poem for the recital."},{"wrong":"We must mug up the bus schedule before travelling.","right":"We must memorise the bus schedule before travelling."},{"wrong":"He tried to mug up the rules of cricket yesterday.","right":"He tried to memorise the rules of cricket yesterday."}],
+    fills: [{"text":"Please ___ the directions to the museum.","answer":"memorise","options":["memorise","mug up","cram"]},{"text":"We should ___ the school timetable for next week.","answer":"memorise","options":["memorise","mug up","study hard"]}],
+  },
+  "suggest-that": {
+    pairs: [{"wrong":"She suggested me to join the club.","right":"She suggested that I join the club."},{"wrong":"My brother suggested us to try the new recipe.","right":"My brother suggested that we try the new recipe."},{"wrong":"They suggested her to bring snacks.","right":"They suggested that she bring snacks."},{"wrong":"He suggested you to call your mother.","right":"He suggested that you call your mother."}],
+    fills: [{"text":"She suggested ___ join the club.","answer":"that I","options":["that I","me to","him to"]},{"text":"My brother suggested ___ try the new recipe.","answer":"that we","options":["that we","us to","them to"]},{"text":"They suggested ___ bring snacks.","answer":"that she","options":["that she","her to","him to"]}],
+  },
+  "each-every": {
+    pairs: [{"wrong":"Each and every friends are laughing.","right":"Each and every friend is laughing."},{"wrong":"Each and every teachers need chalk.","right":"Each and every teacher needs chalk."},{"wrong":"Each and every books are on the shelf.","right":"Each and every book is on the shelf."},{"wrong":"Each and every cats chase mice.","right":"Each and every cat chases mice."}],
+    fills: [{"text":"Each and every ___ loves the weekend.","answer":"friend","options":["friend","friends","friendship"]},{"text":"Each and every ___ goes to market.","answer":"neighbor","options":["neighbor","neighbors","neighbourhood"]}],
+  },
+  "put-up": {
+    pairs: [{"wrong":"Where do you put up after school?","right":"Where do you live after school?"},{"wrong":"Where do you put up when you stay with friends?","right":"Where do you live when you stay with friends?"},{"wrong":"Where do you put up after moving to a new city?","right":"Where do you live after moving to a new city?"}],
+    fills: [{"text":"Where ___ you living last summer?","answer":"were","options":["did","was","were"]},{"text":"___ do you live, in a house or flat?","answer":"Where","options":["When","Who","Where"]},{"text":"Where ___ you staying tonight?","answer":"are","options":["is","are","was"]}],
+  },
+  "reported-would": {
+    pairs: [{"wrong":"She told me she will come tomorrow.","right":"She told me she would come tomorrow."},{"wrong":"They said they will join us for dinner.","right":"They said they would join us for dinner."},{"wrong":"The teacher announced he will give extra credit.","right":"The teacher announced he would give extra credit."},{"wrong":"She warned that the bus will arrive late.","right":"She warned that the bus would arrive late."}],
+    fills: [],
+  },
+  "reported-question": {
+    pairs: [{"wrong":"He asked where do I study.","right":"He asked where I studied."},{"wrong":"She wondered why does it rain today.","right":"She wondered why it rained today."},{"wrong":"Tom asked what did you eat for lunch.","right":"Tom asked what you ate for lunch."},{"wrong":"Maya asked how many books does she have.","right":"Maya asked how many books she had."}],
+    fills: [],
+  },
+  "extra-pronoun": {
+    pairs: [{"wrong":"She has a cat which she loves it very much.","right":"She has a cat which she loves very much."},{"wrong":"He bought a bike which he rides it daily.","right":"He bought a bike which he rides daily."},{"wrong":"They watched a film that they liked it a lot.","right":"They watched a film that they liked a lot."},{"wrong":"She ate the cake that she baked it herself.","right":"She ate the cake that she baked herself."}],
+    fills: [{"text":"I bought a shirt ___ fits me perfectly.","answer":"that","options":["that","who","whom"]},{"text":"We saw a movie ___ impressed us greatly.","answer":"that","options":["that","who","whom"]}],
+  },
+  "passive-built": {
+    pairs: [{"wrong":"My house was build last year.","right":"My house was built last year."},{"wrong":"The garden was build by my brother.","right":"The garden was built by my brother."},{"wrong":"Our school library was build in 2005.","right":"Our school library was built in 2005."},{"wrong":"The playground was build after the holidays.","right":"The playground was built after the holidays."}],
+    fills: [{"text":"The old well ___ in the village many years ago.","answer":"was built","options":["was built","was build","were built"]},{"text":"Our kitchen table ___ by my dad last summer.","answer":"was built","options":["was built","was build","is built"]},{"text":"The school bus shelter ___ in 2018.","answer":"was built","options":["was built","were built","was build"]}],
+  },
+  "passive-been": {
+    pairs: [{"wrong":"My bike has stolen.","right":"My bike has been stolen."},{"wrong":"The cookies was broken.","right":"The cookies were broken."},{"wrong":"Our neighbour's cat has eaten.","right":"Our neighbour's cat has been eaten."},{"wrong":"My phone has lost.","right":"My phone has been lost."}],
+    fills: [],
+  },
+  "who-which": {
+    pairs: [{"wrong":"My sister which lives in Delhi visits often.","right":"My sister who lives in Delhi visits often."},{"wrong":"The teacher which taught us maths is kind.","right":"The teacher who taught us maths is kind."},{"wrong":"Our neighbour which likes gardening grows roses.","right":"Our neighbour who likes gardening grows roses."},{"wrong":"The girl which won the race is my friend.","right":"The girl who won the race is my friend."}],
+    fills: [{"text":"Our friend ___ lives nearby helps us study.","answer":"who","options":["who","that","which"]}],
+  },
+  "second-conditional": {
+    pairs: [{"wrong":"If I was hungry, I will eat now.","right":"If I were hungry, I would eat now."},{"wrong":"If she was late, she will miss the bus.","right":"If she were late, she would miss the bus."},{"wrong":"If they was tired, they will rest soon.","right":"If they were tired, they would rest soon."},{"wrong":"If we was ready, we will start the game.","right":"If we were ready, we would start the game."}],
+    fills: [{"text":"If I ___ a cat, I would play with it.","answer":"were","options":["was","were","am"]},{"text":"If they ___ late, they would apologise.","answer":"were","options":["was","were","are"]},{"text":"If we ___ hungry, we would eat together.","answer":"were","options":["was","were","be"]}],
+  },
+  "wish-past": {
+    pairs: [{"wrong":"I wish I have a bike to ride.","right":"I wish I had a bike to ride."},{"wrong":"I wish I have more time on weekends.","right":"I wish I had more time on weekends."},{"wrong":"I wish I have a garden at home.","right":"I wish I had a garden at home."},{"wrong":"I wish I have a chance to travel abroad.","right":"I wish I had a chance to travel abroad."}],
+    fills: [{"text":"I wish I ___ a pet rabbit.","answer":"had","options":["have","had","has"]},{"text":"We all wish we ___ a bigger garden.","answer":"had","options":["have","had","has"]},{"text":"He wishes he ___ a bicycle for school.","answer":"had","options":["have","had","has"]}],
+  },
+  "third-conditional": {
+    pairs: [{"wrong":"If I ate breakfast, I would have felt stronger.","right":"If I had eaten breakfast, I would have felt stronger."},{"wrong":"If they saved money, they would have bought a bike.","right":"If they had saved money, they would have bought a bike."}],
+    fills: [{"text":"If we ___ the tickets, we would have watched the play.","answer":"had bought","options":["had bought","bought","have bought"]},{"text":"If I ___ my homework, I would have understood the lesson.","answer":"had finished","options":["had finished","finished","have finished"]},{"text":"If you ___ the invitation, we would have celebrated together.","answer":"had accepted","options":["had accepted","accepted","have accepted"]}],
+  },
+  "had-better": {
+    pairs: [{"wrong":"You had better to finish homework tonight.","right":"You had better finish homework tonight."},{"wrong":"She would rather to eat pizza today.","right":"She would rather eat pizza today."},{"wrong":"We had better to leave early for the bus.","right":"We had better leave early for the bus."},{"wrong":"He would rather to play cricket after school.","right":"He would rather play cricket after school."}],
+    fills: [{"text":"You ___ better bring your notebook tomorrow.","answer":"had","options":["had","had to","had better"]},{"text":"She ___ rather stay at home today.","answer":"would","options":["would","would to","would rather"]},{"text":"We ___ better start the project early.","answer":"had","options":["had","had to","had better"]}],
+  },
+  "should-have": {
+    pairs: [{"wrong":"She could have took the bus yesterday.","right":"She could have taken the bus yesterday."},{"wrong":"He should have wrote the letter before leaving.","right":"He should have written the letter before leaving."},{"wrong":"They could have drank all the juice yesterday.","right":"They could have drunk all the juice yesterday."},{"wrong":"She should have chose the red dress for the party.","right":"She should have chosen the red dress for the party."}],
+    fills: [],
+  },
+  "hardly-not": {
+    pairs: [{"wrong":"She hardly doesn't like mangoes.","right":"She hardly likes mangoes."},{"wrong":"We can hardly not finish the homework.","right":"We can hardly finish the homework."},{"wrong":"I couldn't hardly understand the instructions.","right":"I could hardly understand the instructions."},{"wrong":"They hardly don't agree on the game.","right":"They hardly agree on the game."}],
+    fills: [{"text":"He ___ hear the music from the next room.","answer":"can hardly","options":["can hardly","can't hardly","can not hardly"]},{"text":"We ___ find a seat on the crowded bus.","answer":"could hardly","options":["could hardly","couldn't hardly","could not hardly"]},{"text":"She ___ finish the puzzle before dinner.","answer":"could hardly","options":["could hardly","couldn't hardly","could not hardly"]}],
+  },
+  "revert-back": {
+    pairs: [{"wrong":"She didn't revert back after the joke.","right":"She didn't reply after the joke."},{"wrong":"Please revert back when you arrive home.","right":"Please reply when you arrive home."},{"wrong":"He will revert back tomorrow with the answer.","right":"He will reply tomorrow with the answer."},{"wrong":"They should revert back to the group chat.","right":"They should reply to the group chat."}],
+    fills: [{"text":"When you finish the homework, ___ to the teacher.","answer":"reply","options":["reply","revert back","return back"]}],
+  },
+  "repeat-again": {
+    pairs: [{"wrong":"We need to repeat the game again tomorrow.","right":"We need to repeat the game tomorrow."}],
+    fills: [{"text":"Did you ___ the story for me?","answer":"repeat","options":["repeat","repeat again","tell"]}],
+  },
+  "cope-up": {
+    pairs: [{"wrong":"She finds it hard to cope up with the homework.","right":"She finds it hard to cope with the homework."},{"wrong":"We couldn't cope up with the noise in the market.","right":"We couldn't cope with the noise in the market."},{"wrong":"He tried to cope up with the new schedule at college.","right":"He tried to cope with the new schedule at college."},{"wrong":"They need to cope up with the heat during the weekend trip.","right":"They need to cope with the heat during the weekend trip."}],
+    fills: [{"text":"My brother learns to ___ the stress of exams.","answer":"cope with","options":["cope up with","cope with","cope to"]},{"text":"During the rainy season, we must ___ the slippery roads.","answer":"cope with","options":["cope up with","cope with","cope on"]},{"text":"She will ___ the loud music at the party.","answer":"cope with","options":["cope up with","cope with","cope for"]}],
+  },
+  "comprise-of": {
+    pairs: [{"wrong":"My breakfast comprises of two eggs and toast.","right":"My breakfast consists of two eggs and toast."},{"wrong":"The garden comprises of many colourful flowers.","right":"The garden consists of many colourful flowers."},{"wrong":"Our weekend plans comprises of a movie and dinner.","right":"Our weekend plans consist of a movie and dinner."},{"wrong":"The school bag comprises of books and a notebook.","right":"The school bag consists of books and a notebook."}],
+    fills: [{"text":"The snack box ___ chips, nuts and fruit.","answer":"consists of","options":["consists of","comprises of","comprise of"]},{"text":"His hobby ___ drawing and painting.","answer":"consists of","options":["consists of","comprises of","comprise of"]},{"text":"The recipe ___ rice, spices and vegetables.","answer":"consists of","options":["consists of","comprises of","comprise of"]}],
+  },
+  "emphasize-on": {
+    pairs: [{"wrong":"She emphasized on finishing homework early.","right":"She emphasized finishing homework early."},{"wrong":"We stress on eating healthy meals.","right":"We stress eating healthy meals."},{"wrong":"He emphasized on joining the cricket team.","right":"He emphasized joining the cricket team."},{"wrong":"The teacher emphasized on practising spelling.","right":"The teacher emphasized practising spelling."}],
+    fills: [{"text":"We ___ drinking water after sports.","answer":"stress","options":["stress","stress on","stressed on"]},{"text":"He ___ attending the music class regularly.","answer":"emphasized","options":["emphasized","emphasized on","emphasised on"]}],
+  },
+  "prefer-than": {
+    pairs: [{"wrong":"I prefer tea than coffee.","right":"I prefer tea to coffee."},{"wrong":"She prefers pizza than pasta.","right":"She prefers pizza to pasta."},{"wrong":"We prefer walking than cycling.","right":"We prefer walking to cycling."},{"wrong":"He prefers reading than watching TV.","right":"He prefers reading to watching TV."}],
+    fills: [],
+  },
+  "according-to-me": {
+    pairs: [],
+    fills: [],
+  },
+  "unless-not": {
+    pairs: [{"wrong":"Unless you don't eat breakfast, you'll be hungry.","right":"Unless you eat breakfast, you'll be hungry."},{"wrong":"Unless she doesn't bring her book, she will miss the lesson.","right":"Unless she brings her book, she will miss the lesson."},{"wrong":"Unless we don't water the plants, they will wilt.","right":"Unless we water the plants, they will wilt."},{"wrong":"Unless he doesn't lock the door, the cat will escape.","right":"Unless he locks the door, the cat will escape."}],
+    fills: [{"text":"Unless ___ study, you will fail the test.","answer":"you","options":["you","you don't","you not"]},{"text":"Unless ___ wear a coat, you will catch a cold.","answer":"you","options":["you","you don't","you not"]},{"text":"Unless ___ finish the puzzle, we cannot start the game.","answer":"we","options":["we","we don't","we not"]}],
+  },
 };

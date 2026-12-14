@@ -448,7 +448,7 @@ const CALL_STATUS = {
   recording: "Lia is listening. Speak now",
   transcribing: "Working out what you said",
   thinking: "Lia is thinking",
-  speaking: "Lia is speaking",
+  speaking: "Lia is speaking. Wait, or tap Answer now",
   saving: "Preparing your report",
   completed: "Call finished",
   error: "Could not open this call",
@@ -537,8 +537,8 @@ function LiveCall({ sessionId }) {
       live={recording || state === "speaking"}
       controls={
         <>
-          <button type="button" className="call-btn primary" aria-pressed={recording} onClick={speak} disabled={waiting || state === "speaking"}>
-            {recording ? "Done" : openingPending ? "Hear Lia" : "Speak"}
+          <button type="button" className="call-btn primary" aria-pressed={recording} onClick={speak} disabled={waiting}>
+            {recording ? "Done" : openingPending ? "Hear Lia" : state === "speaking" ? "Answer now" : "Speak"}
           </button>
           <button type="button" className="call-btn" aria-pressed={typing} onClick={() => setTyping((value) => !value)} disabled={waiting}>
             Type instead

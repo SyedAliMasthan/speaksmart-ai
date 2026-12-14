@@ -7,7 +7,11 @@
 // Prints sentences and results only; never prints the key.
 import { readFile } from "node:fs/promises";
 import { checkerMessages, safeCorrection } from "../server/coach/service.mjs";
-import { RIGHT, WRONG } from "./grammar-cases.mjs";
+import { MORE_RIGHT, MORE_WRONG, RIGHT as FIRST_RIGHT, WRONG as FIRST_WRONG } from "./grammar-cases.mjs";
+// SET=first (the original hundred), SET=more (the wider grammar) or both (default).
+const set = process.env.SET || "both";
+const WRONG = set === "first" ? FIRST_WRONG : set === "more" ? MORE_WRONG : [...FIRST_WRONG, ...MORE_WRONG];
+const RIGHT = set === "first" ? FIRST_RIGHT : set === "more" ? MORE_RIGHT : [...FIRST_RIGHT, ...MORE_RIGHT];
 
 const key = (await readFile(process.argv[2], "utf8")).match(/^\s*OPENROUTER_API_KEY\s*=\s*(\S+)/m)?.[1];
 if (!key) throw new Error("give the path of a file that has OPENROUTER_API_KEY=...");
@@ -67,7 +71,7 @@ const labelled = wrong.filter((x) => x.labelled).length;
 const alone = right.filter((x) => !x.failed && !x.fix).length;
 const failed = [...wrong, ...right].filter((x) => x.failed).length;
 
-console.log(`model ${model}, effort ${effort}\n`);
+console.log(`model ${model}, effort ${effort}, sentences: ${set}\n`);
 for (const x of wrong.filter((x) => !x.fix && !x.failed)) console.log(`MISSED     ${x.sentence}   [${x.pattern}]`);
 for (const x of wrong.filter((x) => x.fix && !x.good)) console.log(`WRONG FIX  ${x.sentence}\n           -> ${x.fix.corrected}   (wanted "${x.must}")`);
 for (const x of right.filter((x) => x.fix)) console.log(`FALSE FIX  ${x.sentence}\n           -> ${x.fix.corrected}`);

@@ -18,7 +18,7 @@ test("the plan puts what the learner gets wrong first, then new topics, then the
     "no-instead-of-not": entry("improving"),
   };
   const plan = planFor("Getting started", map, DAY);
-  assert.equal(plan.length, 8);
+  assert.equal(plan.length, 14);
   assert.deepEqual(plan.slice(0, 2).map((topic) => [topic.id, topic.kind]), [["gs-routine", "needs"], ["gs-past-day", "needs"]], "most mistakes first");
   assert.match(plan[0].reason, /slipped on this recently: simple present for habits/);
   assert.equal(plan[2].kind, "new");
@@ -26,7 +26,7 @@ test("the plan puts what the learner gets wrong first, then new topics, then the
   assert.equal(plan.at(-1).kind, "strong");
   assert.ok(plan.findIndex((t) => t.kind === "improving") > plan.findIndex((t) => t.kind === "new"));
   // With no history every topic is new, in the syllabus order.
-  assert.deepEqual(planFor("Getting started", {}, DAY).map((t) => t.kind), Array(8).fill("new"));
+  assert.deepEqual(planFor("Getting started", {}, DAY).map((t) => t.kind), Array(14).fill("new"));
   assert.equal(planFor("Getting started", {}, DAY)[0].id, "gs-introduce");
   assert.deepEqual(planFor("No such level", map, DAY), []);
 });

@@ -80,7 +80,7 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
         if (!result) throw new HttpError(502, 'That recording could not be scored.');
         return reply(200, result);
       }
-      let providerUrl, options, hear;
+      let providerUrl, options, hear, audioBytes = 0, audioType = '';
       if (req.url === '/api/chat') {
         const messages = validateChat(body);
         if (!config.groqKey) throw new HttpError(503, 'AI practice is temporarily unavailable.');
@@ -103,6 +103,7 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
           if (!AUDIO_TYPES.has(type) || typeof body.audio !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.audio) || body.audio.length % 4 !== 0) throw new HttpError(400, 'Invalid recording.');
           const audio = Buffer.from(body.audio, 'base64');
           if (!audio.length || audio.length > 1536 * 1024) throw new HttpError(413, 'Recording is too large.');
+          audioBytes = audio.length; audioType = type;
           const extension = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' }[type];
           // 'transcribe' writes down what was said, in whatever language it was said;
           // 'translate' gives the same speech in English.
@@ -129,6 +130,10 @@ export function createApp(config, { fetchImpl = fetch, now = Date.now, logger = 
       }
       if (typeof data.transcript !== 'string') throw new HttpError(502, 'Invalid transcription response.');
       const heard = data.transcript.slice(0, 2000);
+      // Sizes only, never the words: how much sound arrived and how much text came
+      // back. A long recording with very little text means the speech was not
+      // heard well; a short recording means the learner was cut off or spoke over Lia.
+      logger.info?.(`heard audio_bytes=${audioBytes} type=${audioType} chars=${heard.trim().length} words=${heard.trim() ? heard.trim().split(/\s+/).length : 0} language=${typeof data.language_code === 'string' ? data.language_code.slice(0, 8) : 'none'}`);
       const language = typeof data.language_code === 'string' && /^[a-z]{2,3}-IN$/.test(data.language_code) ? data.language_code : 'en-IN';
       // The learner spoke their own language: hand back the English, so the coach
       // works in English only, and keep the original to show them. English speech

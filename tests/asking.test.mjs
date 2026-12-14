@@ -109,7 +109,7 @@ test("a learner's question reaches the coach with the notes and is answered in f
   const handle = createCoachService({ supabase: "https://db.example.test", publicKey: "public", groqKey: "k", coachModel: "test-model", sarvamKey: "v" }, fetchImpl);
   await handle("/api/coach/turn", { sessionId, turnId: "33333333-3333-4333-8333-333333333333", revision: 3, text: "what is my mistake" }, { token: "t", user });
   const system = calls.find((c) => c.url.includes("api.groq.com") && !c.body.messages[0].content.startsWith("You are an experienced English teacher")).body.messages[0].content;
-  assert.ok(system.includes('"kind":"answer" or "question"'));
+  assert.ok(system.includes('"kind":"answer", "question" or "unclear"'));
   assert.ok(system.includes(HINTED) && system.includes("not been told the answer"), "the notes carry the sentence and its state");
   const saved = calls.find((c) => c.url.endsWith("/coach_append_turn")).body;
   assert.equal(saved.p_reply, explanation, "not cut down to one short sentence, and no 'try again' about the question itself");
@@ -132,4 +132,15 @@ test("an ordinary answer with a mistake is not mistaken for a question to the te
     assert.ok(soundsLikeAskingTeacher(said), said);
   for (const said of ["she suggested me to speak slowly in meetings", "she said me to prepare more before the meeting", "i have went to chennai last week", "six people are there in my team"])
     assert.ok(!soundsLikeAskingTeacher(said), said);
+});
+
+test("a broken recording is answered with 'say it again', not marked as a mistake", () => {
+  const reply = "Sorry, I didn't catch all of that. What did you do after school?";
+  assert.equal(safeAsked({ kind: "unclear", reply }), reply);
+  const out = turnOutcome({ check: { has_mistake: true, corrected: "I went to the", pattern: "past-finished-time" }, said: "went to the", reply: "ignored", asked: reply });
+  assert.equal(out.spoken, reply);
+  assert.deepEqual(out.stored, { stage: "asked" });
+  // A sentence waiting for its second try keeps waiting.
+  const pending = turnOutcome({ check: FINE, said: "i have", reply: "ignored", previous: HINT, previousSaid: HINTED, asked: reply });
+  assert.equal(pending.stored.stage, "hint");
 });

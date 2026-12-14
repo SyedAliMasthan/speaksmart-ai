@@ -29,7 +29,7 @@ test("the practice items are well formed and safe for a school student", () => {
       assert.ok(!ADULT.test(fill.text), fill.text);
     }
   }
-  assert.ok(pairs >= 150 && fills >= 80, `${pairs} pairs, ${fills} fills`);
+  assert.ok(pairs >= 300 && fills >= 150, `${pairs} pairs, ${fills} fills`);
   for (const id of Object.keys(EXERCISES)) assert.ok(COMMON_MISTAKES.some((m) => m.id === id), `unknown pattern ${id}`);
 });
 
@@ -146,7 +146,7 @@ test("Forget erases Lia's notes but keeps what the learner set and finished", as
 test("Today offers the next lesson, and finished lessons earn points", () => {
   const base = { profile: { native_language: "English", level: "Getting started", goal: "Everyday conversations" }, focus: { id: "gs-introduce", title: "Introducing yourself", aim: "x" }, capabilities: { voice: true }, sessions: [] };
   const fresh = liveViews({ ...base, you: { lessons: [] } });
-  assert.deepEqual(fresh.today.lesson, { id: "gs-introduce", title: "Introducing yourself", done: false, finished: 0, total: 8 });
+  assert.deepEqual(fresh.today.lesson, { id: "gs-introduce", title: "Introducing yourself", done: false, finished: 0, total: 14 });
   assert.equal(fresh.today.points, 0);
   const some = liveViews({ ...base, you: { lessons: ["gs-introduce", "gs-routine"] } });
   assert.equal(some.today.lesson.id, "gs-family", "today's is done, so the next one not done");

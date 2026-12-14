@@ -1,3 +1,4 @@
+import { MORE_MISTAKES, MORE_NAMES, MORE_TOPICS } from "./tutor-more.js";
 // Lia's tutor guide. Original teaching material written for SpeakSmart: the
 // mistakes Indian learners of English make most often in speech, and a
 // speaking syllabus by level. The coach uses the mistakes to check every
@@ -157,6 +158,22 @@ export function mistakesFor(focusId) {
 
 export const mistakeById = (id) => COMMON_MISTAKES.find((mistake) => mistake.id === id) || null;
 
+// What the sentence checker is shown. The first 44 patterns always go with an
+// example each: those are the Indian-English habits a general model lets pass
+// unless it sees them. The wider grammar goes with an example only when it
+// belongs to today's topic or the learner's level, and by id otherwise, so the
+// guide can keep growing without every check getting longer and dearer.
+export const CHECK_EXAMPLES = 70;
+export function patternsForCheck(focusId, level) {
+  const watch = SYLLABUS.find((item) => item.id === focusId)?.watch || [];
+  const atLevel = new Set(SYLLABUS.filter((item) => item.level === level).flatMap((item) => item.watch));
+  const rank = (mistake) => (watch.includes(mistake.id) ? 0 : mistake.set !== "more" ? 1 : atLevel.has(mistake.id) ? 2 : 3);
+  const ordered = COMMON_MISTAKES.map((mistake, order) => ({ mistake, order, rank: rank(mistake) })).sort((a, b) => a.rank - b.rank || a.order - b.order);
+  const shown = ordered.filter((entry) => entry.rank < 3).slice(0, CHECK_EXAMPLES).map((entry) => entry.mistake);
+  const taken = new Set(shown.map((mistake) => mistake.id));
+  return { examples: shown, others: COMMON_MISTAKES.filter((mistake) => !taken.has(mistake.id)).map((mistake) => mistake.id) };
+}
+
 // Short names for the patterns, as a learner sees them on the Progress screen.
 export const PATTERN_NAMES = {
   "past-finished-time": "Simple past with a finished time",
@@ -205,6 +222,11 @@ export const PATTERN_NAMES = {
   "bring-take": "Bring and take",
 };
 export const patternName = (id) => PATTERN_NAMES[id] || "Other mistakes";
+
+// The second part of the guide joins the first here.
+COMMON_MISTAKES.push(...MORE_MISTAKES);
+SYLLABUS.push(...MORE_TOPICS);
+Object.assign(PATTERN_NAMES, MORE_NAMES);
 
 // One model sentence per syllabus point: what "getting it right" sounds like.
 // Lia says it at the start of the call before asking the first question.

@@ -193,6 +193,12 @@ export default function useConversation(sessionId, options = {}) {
       recording.current.stop();
       return;
     }
+    // Tapping while Lia is still speaking stops her and listens at once, so a
+    // learner who is ready to answer does not lose their first words waiting.
+    if (sound.current && auto !== true) {
+      cancel();
+      setState("ready");
+    }
     if (busy.current || !current.current || current.current.status !== "active")
       return;
     busy.current = true;
